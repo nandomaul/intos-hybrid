@@ -1,0 +1,334 @@
+/* ========================================================================== 
+   INTOS 2.6 — stable geometry, square surfaces, offline testing polish
+   Structural movement is intentionally removed. Interaction uses color and
+   opacity only; data charts keep their own left-to-right draw animation.
+   ========================================================================== */
+
+:root {
+  --intos-structural-radius: 0px;
+  --intos-card-radius: 2px;
+  --intos-control-radius: 10px;
+}
+
+/* No control should jump vertically when pressed. */
+button,
+a,
+[role="button"] {
+  transform: none !important;
+}
+
+button:not(:disabled):active,
+button:not(:disabled):hover,
+a:active,
+a:hover {
+  transform: none !important;
+}
+
+/* Main state changes are seamless. */
+.chat-mode-stage,
+.chat-inner,
+.workspace-view-stage,
+.workspace-table-stage,
+.workspace-tool-body,
+.workspace-mini-chat,
+.adaptive-canvas,
+.canvas-body,
+.project-group,
+.project-conversations,
+.history-base-group,
+.history-base-conversations,
+.conversation-item {
+  transform: none !important;
+  animation: none !important;
+  will-change: auto !important;
+}
+
+/* Large surfaces use straight edges on desktop and mobile. */
+.library-panel,
+.library-panel.is-open,
+.adaptive-canvas,
+.workspace-table-stage,
+.workspace-mini-chat,
+.insight-chart-card,
+.insight-mini-panel,
+.deep-analysis-shell,
+.deep-analysis-card,
+.general-tool-card,
+.workspace-project-card,
+.workspace-folder-list,
+.workspace-memory-card,
+.system-intro,
+.system-source-list,
+.agent-copy,
+.agent-cards,
+.pipeline-flow,
+.calendar-shell,
+.map-shell,
+.map-results,
+.algorithm-shell,
+.algorithm-board,
+.algorithm-detail,
+.tool-card,
+.tool-panel {
+  border-radius: var(--intos-structural-radius) !important;
+}
+
+.library-panel,
+.library-panel.is-open {
+  clip-path: none !important;
+  border-radius: 0 !important;
+  filter: none !important;
+  scale: 1 !important;
+}
+
+/* Panel opens only horizontally; no blur, scale, or vertical movement. */
+.library-panel {
+  transform: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  translate: -100% 0 !important;
+  transition: translate 180ms ease-out, opacity 110ms linear !important;
+}
+
+.library-panel.is-open {
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+  translate: 0 0 !important;
+}
+
+.project-group,
+.history-base-group {
+  overflow: visible;
+}
+
+.project-conversations,
+.history-base-conversations {
+  height: auto !important;
+  opacity: 1 !important;
+  overflow: visible !important;
+}
+
+/* Straight project rows and stable menu alignment. */
+.project-row,
+.conversation-row,
+.conversation-item.is-active,
+.history-base-head {
+  border-radius: 0 !important;
+}
+
+.project-row-wrap,
+.conversation-item {
+  min-height: 46px;
+}
+
+.project-more,
+.conversation-more {
+  transform: none !important;
+}
+
+.thinking-row,
+.updates-popover,
+.profile-popover,
+.modal-card,
+.settings-modal,
+.toast-message,
+.library-floating-menu,
+.conversation-toolbar-menu,
+.updates-popover,
+.profile-popover,
+.context-picker-portal,
+.attachment-menu-portal {
+  animation: none !important;
+  transform: none !important;
+}
+
+/* Canvas header is now text-first. */
+.canvas-title-icon,
+.workspace-view-icon {
+  display: none !important;
+}
+
+.canvas-title,
+.workspace-view-title-clean {
+  gap: 0 !important;
+}
+
+.canvas-title > div,
+.workspace-view-title-clean > div {
+  min-width: 0;
+}
+
+.adaptive-canvas {
+  box-shadow: 0 1px 0 rgba(20,20,22,.06) !important;
+}
+
+.workspace-table-stage,
+.workspace-mini-chat,
+.insight-chart-card,
+.insight-mini-panel {
+  box-shadow: none !important;
+}
+
+/* Structured offline replies must preserve headings and line breaks. */
+.message-bubble p,
+.workspace-mini-messages article p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.message-row.assistant .message-bubble {
+  line-height: 1.62;
+}
+
+/* Keep only chart-specific animation. Everything around the chart is static. */
+.insight-chart-card,
+.insight-chart-header,
+.insight-chart-footer,
+.insight-period-switcher,
+.insight-period-switcher button,
+.insight-metric,
+.insight-chart-tooltip {
+  transform: none !important;
+}
+
+.insight-main-line,
+.insight-comparison-line {
+  stroke-linecap: square !important;
+  stroke-linejoin: miter !important;
+}
+
+.insight-chart-point,
+.insight-comparison-point {
+  transform: translate(-50%, -50%) !important;
+}
+
+/* Full view stays in one stable coordinate system. */
+.workspace-view-stage {
+  opacity: 1 !important;
+}
+
+.workspace-view-header,
+.workspace-file-tabs,
+.workspace-view-layout,
+.workspace-content-heading,
+.workspace-tool-body {
+  animation: none !important;
+}
+
+.workspace-content-heading-clean {
+  min-height: 96px;
+}
+
+.workspace-view-title-clean {
+  justify-content: center;
+}
+
+.workspace-view-title-clean small,
+.workspace-view-title-clean strong {
+  text-align: center;
+}
+
+.workspace-mini-messages article {
+  transform: none !important;
+  animation: none !important;
+}
+
+.workspace-mini-thinking {
+  animation: none !important;
+}
+
+/* Offline testing control. */
+.settings-toggle-row + .integration-settings-list {
+  margin-top: 18px;
+}
+
+/* Mobile uses exactly the same straight structural edges. */
+@media (max-width: 1024px) {
+  .library-panel,
+  .library-panel.is-open {
+    border-radius: 0 !important;
+  }
+
+  .mobile-quick-nav,
+  .composer-shell,
+  .composer-v4,
+  .adaptive-canvas,
+  .workspace-table-stage,
+  .workspace-content-heading,
+  .insight-chart-card,
+  .insight-mini-panel {
+    border-radius: 0 !important;
+  }
+
+  .mobile-quick-nav {
+    left: 0 !important;
+    right: 0 !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+  }
+
+  .composer-dock {
+    left: 0 !important;
+    right: 0 !important;
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+  }
+
+  .composer-v4 .composer-shell {
+    border-radius: 0 !important;
+  }
+
+  .workspace-view-title-clean {
+    justify-content: flex-start;
+  }
+
+  .workspace-view-title-clean small,
+  .workspace-view-title-clean strong {
+    text-align: left;
+  }
+}
+
+@media (max-width: 700px) {
+  .workspace-view-stage,
+  .workspace-view-layout,
+  .workspace-table-stage,
+  .workspace-content-heading,
+  .workspace-tool-body {
+    border-radius: 0 !important;
+  }
+
+  .workspace-content-heading-clean {
+    min-height: 92px;
+  }
+
+  .project-row,
+  .conversation-row,
+  .history-base-head {
+    border-radius: 0 !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .library-panel {
+    transition: none !important;
+  }
+}
+
+.offline-test-badge {
+  width: fit-content;
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  margin-top: 7px;
+  padding: 0 8px;
+  border: 1px solid rgba(45, 142, 95, .18);
+  border-radius: 4px;
+  background: rgba(45, 142, 95, .08);
+  color: #27865a;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}

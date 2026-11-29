@@ -1,0 +1,75 @@
+.experiment-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.conversation-toolbar + .experiment-shortcuts { margin: 12px 0; }
+
+.experiment-shortcuts button,
+.experiment-draft .experiment-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 38px;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #fff;
+  color: #26262a;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.experiment-shortcuts button:hover,
+.experiment-draft .experiment-secondary:hover:not(:disabled) { border-color: var(--line-strong); background: #f8f8f9; }
+
+.experiment-draft { display: grid; gap: 16px; min-width: 0; }
+.experiment-draft-heading { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; }
+.experiment-draft-heading h3 { margin: 0; font-size: 22px; letter-spacing: -.035em; }
+.experiment-draft-heading p, .experiment-question { margin: 0; color: #55565e; font-size: 13px; overflow-wrap: anywhere; }
+.experiment-draft-heading p { margin-top: 4px; }
+.experiment-form, .experiment-fields { display: grid; gap: 13px; min-width: 0; }
+.experiment-fields { margin: 0; padding: 0; border: 0; }
+.experiment-fields label { display: grid; gap: 6px; min-width: 0; font-size: 13px; font-weight: 650; }
+.experiment-fields input:not([type="checkbox"]),
+.experiment-fields textarea {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 9px 10px;
+  background: #fafafb;
+  color: #171719;
+  font: inherit;
+  font-weight: 450;
+  line-height: 1.45;
+}
+.experiment-fields textarea { resize: vertical; }
+.experiment-fields small { color: #5d5e66; font-size: 12px; font-weight: 450; line-height: 1.45; }
+.experiment-field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.experiment-processing, .experiment-rule { padding: 11px 13px; border-radius: 11px; background: #f3f4f6; font-size: 13px; }
+.experiment-processing p { display: flex; align-items: center; gap: 7px; margin: 0 0 9px; font-weight: 700; }
+.experiment-processing label { display: flex; align-items: flex-start; }
+.experiment-processing input { flex: none; margin: 3px 5px 0 0; }
+.experiment-processing span { display: grid; gap: 2px; }
+.experiment-rule p { margin: 5px 0 0; line-height: 1.45; }
+.experiment-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.experiment-draft .algorithm-primary-action { font-size: 12px; }
+.experiment-draft button:disabled { cursor: default; opacity: .55; }
+.experiment-draft :focus-visible, .experiment-shortcuts :focus-visible { outline: 2px solid #246a58; outline-offset: 2px; }
+.experiment-origin, .experiment-notice, .experiment-error { margin: 0; color: #25614d; font-size: 13px; line-height: 1.45; }
+.experiment-error { color: #9b3030; }
+.experiment-saved { border: 1px solid var(--line); border-radius: 11px; padding: 9px 11px; font-size: 13px; }
+.experiment-saved summary { font-weight: 700; cursor: pointer; }
+.experiment-saved ul { display: grid; gap: 5px; margin: 8px 0 0; padding: 0; list-style: none; }
+.experiment-saved button { width: 100%; text-align: left; overflow-wrap: anywhere; }
+.experiment-saved svg { flex: none; }
+
+@media (max-width: 600px) {
+  .experiment-field-row { grid-template-columns: minmax(0, 1fr); }
+  .experiment-fields input:not([type="checkbox"]), .experiment-fields textarea { font-size: 16px; }
+}
