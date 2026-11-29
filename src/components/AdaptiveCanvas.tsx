@@ -3,7 +3,6 @@ import {
   ArrowRight,
   BarChart3,
   BrainCircuit,
-  CalendarDays,
   ChevronDown,
   CircleDollarSign,
   Database,
@@ -27,6 +26,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { getTool, getToolGroup } from '../data/toolCatalog';
+import { useDecisionTasks } from '../decision/taskStore';
 import { groupLabel, toolLabel } from '../i18n';
 import type { AppLanguage, Project, ToolId } from '../types';
 import {
@@ -41,6 +41,8 @@ import {
 } from './InsightCharts';
 import { QuestLab, type AlgorithmTab } from './QuestLab';
 import type { ExperimentEntry } from './ExperimentDraftEditor';
+import { WorkspaceCalendar } from './WorkspaceCalendar';
+import './adaptiveTaskViews.css';
 
 interface AdaptiveCanvasProps {
   activeTool: ToolId;
@@ -105,49 +107,33 @@ const opportunityValues: Record<string, Record<ChartPeriod, number[]>> = {
 function OpportunityBoard({ language }: { language: AppLanguage }) {
   const [period, setPeriod] = useState<ChartPeriod>('30D');
   const [metric, setMetric] = useState('rising');
-  const [scanState, setScanState] = useState<'idle' | 'running' | 'done'>('idle');
   const id = language === 'id';
 
   const metrics: MetricItem[] = [
     { id: 'records', label: id ? 'Rekaman' : 'Records', value: '315', detail: id ? '30 hari' : '30 days', delta: '+11', status: id ? 'Demo' : 'Demo', icon: Database },
-    { id: 'rising', label: id ? 'Naik' : 'Rising', value: '90', detail: id ? 'momentum positif' : 'positive momentum', delta: '+12%', status: id ? 'Estimasi' : 'Estimate', tone: 'green', icon: TrendingUp },
-    { id: 'falling', label: id ? 'Turun' : 'Falling', value: '60', detail: id ? 'perlu ditinjau' : 'needs review', delta: '-8%', status: id ? 'Estimasi' : 'Estimate', tone: 'red', icon: TrendingDown },
+    { id: 'rising', label: id ? 'Naik' : 'Rising', value: '90', detail: id ? 'momentum positif' : 'positive momentum', delta: '+12%', status: 'Demo', tone: 'green', icon: TrendingUp },
+    { id: 'falling', label: id ? 'Turun' : 'Falling', value: '60', detail: id ? 'perlu ditinjau' : 'needs review', delta: '-8%', status: 'Demo', tone: 'red', icon: TrendingDown },
     { id: 'reopened', label: id ? 'Dibuka ulang' : 'Reopened', value: '15', detail: id ? 'sinyal lama aktif' : 'old signal active', delta: '+4', status: id ? 'Demo' : 'Demo', tone: 'blue', icon: BrainCircuit },
-    { id: 'value', label: id ? 'Nilai potensial' : 'Potential value', value: 'Rp 8,2M', detail: id ? 'bukan revenue aktual' : 'not actual revenue', delta: '+18%', status: id ? 'Prediksi' : 'Forecast', tone: 'green', icon: CircleDollarSign },
+    { id: 'value', label: id ? 'Nilai potensial' : 'Potential value', value: 'Rp 8,2M', detail: id ? 'nilai contoh' : 'sample value', delta: '+18%', status: 'Demo', tone: 'green', icon: CircleDollarSign },
   ];
 
   const data = useMemo(() => {
-    const notes = [
-      id ? 'Baseline pemindaian lokal.' : 'Local scan baseline.',
-      id ? 'Tiga sinyal baru dari pasar lokal.' : 'Three new local market signals.',
-      id ? 'Satu asumsi dibatalkan setelah review.' : 'One assumption was removed after review.',
-      id ? 'Kompetitor baru terdeteksi.' : 'A new competitor was detected.',
-      id ? 'Evidence perilaku menambah confidence.' : 'Behavioral evidence increased confidence.',
-      id ? 'Peluang lama kembali relevan.' : 'A dormant opportunity became relevant again.',
-      id ? 'Scan hari ini menambah 11 rekaman.' : 'Today’s scan added 11 records.',
-    ];
     const values = opportunityValues[metric][period];
     const comparison = values.map((value, index) => {
       if (metric === 'falling') return value + Math.max(4, value * 0.16) - index * 0.4;
       if (metric === 'reopened') return Math.max(0, value * 0.62);
       return value * (0.62 + index * 0.018);
     });
-    return series(period, values, comparison, notes);
-  }, [id, metric, period]);
+    return series(period, values, comparison);
+  }, [metric, period]);
 
   const selected = metrics.find((item) => item.id === metric) ?? metrics[1];
   const formatValue = metric === 'value'
     ? (value: number) => `Rp ${value.toFixed(1)}M`
     : (value: number) => `${Math.round(value)}`;
 
-  const scan = () => {
-    if (scanState === 'running') return;
-    setScanState('running');
-    window.setTimeout(() => setScanState('done'), 850);
-  };
-
   return (
-    <div className="tool-view-stack insight-view-stack">
+    <div className="tool-view-stack insight-view-stack opportunity-chart-region">
       <MetricDeck items={metrics} activeId={metric} onSelect={setMetric} />
       <AreaTrendChart
         eyebrow={id ? 'Aktivitas peluang' : 'Opportunity activity'}
@@ -157,17 +143,12 @@ function OpportunityBoard({ language }: { language: AppLanguage }) {
         onPeriodChange={setPeriod}
         valueLabel={selected.label}
         formatValue={formatValue}
-        footer={scanState === 'done'
-          ? (id ? 'Pemindaian lokal selesai · 3 sinyal baru' : 'Local scan complete · 3 new signals')
-          : (id ? 'Data demo lokal · alasan perubahan tersedia saat hover' : 'Local demo data · hover for movement context')}
-        actionLabel={scanState === 'running'
-          ? (id ? 'Memindai…' : 'Scanning…')
-          : (id ? 'Analisis hari ini' : 'Analyze today')}
-        onAction={scan}
+        footer={id ? 'Data contoh' : 'Sample data'}
         tone="green"
         language={language}
-        curve="linear"
-        comparisonLabel={id ? 'Baseline pasar' : 'Market baseline'}
+        curve="soft"
+        animateGeometry
+        comparisonLabel={id ? 'Pembanding contoh' : 'Sample baseline'}
       />
     </div>
   );
@@ -308,35 +289,40 @@ function FinanceView({ language }: { language: AppLanguage }) {
   const id = language === 'id';
   const [period, setPeriod] = useState<ChartPeriod>('30D');
   const [metric, setMetric] = useState('actual');
+  const number = new Intl.NumberFormat(id ? 'id-ID' : 'en-US', { maximumFractionDigits: 1 });
+  const money = (value: number) => `Rp ${number.format(value)}${id ? 'jt' : 'M'}`;
+  const periodLabel = id ? { '7D': '7H', '30D': '30H', '90D': '90H', '1Y': '1T' }[period] : period;
   const metrics: MetricItem[] = [
-    { id: 'cash', label: id ? 'Kas tersedia' : 'Cash available', value: 'Rp 32,3jt', detail: id ? 'saldo demo saat ini' : 'current demo balance', delta: '+8,2%', status: id ? 'Demo' : 'Demo', icon: WalletCards },
-    { id: 'budget', label: id ? 'Budget validasi' : 'Validation budget', value: 'Rp 6,1jt', detail: id ? 'guardrail terpisah' : 'separate guardrail', delta: '73% used', status: id ? 'Estimasi' : 'Estimate', tone: 'green', icon: ShieldCheck },
-    { id: 'forecast', label: id ? 'Revenue forecast' : 'Forecast revenue', value: 'Rp 365,3jt', detail: id ? '30 hari' : '30 days', delta: '+18%', status: id ? 'Prediksi' : 'Forecast', tone: 'green', icon: TrendingUp },
-    { id: 'actual', label: id ? 'Revenue aktual' : 'Actual revenue', value: 'Rp 30jt', detail: '-92% vs forecast', delta: '+5jt', status: id ? 'Aktual' : 'Actual', tone: 'red', icon: PieChart },
-    { id: 'runway', label: 'Runway', value: '7,1 months', detail: id ? 'skenario demo' : 'demo scenario', delta: '+1,1', status: id ? 'Estimasi' : 'Estimate', tone: 'yellow', icon: Hourglass },
+    { id: 'cash', label: id ? 'Kas tersedia' : 'Cash available', value: money(32.3), detail: id ? 'saldo demo saat ini' : 'current demo balance', delta: `+${number.format(8.2)}%`, status: 'Demo', icon: WalletCards },
+    { id: 'budget', label: id ? 'Anggaran validasi' : 'Validation budget', value: money(6.1), detail: id ? 'pagu terpisah' : 'separate cap', delta: id ? '73% terpakai' : '73% used', status: id ? 'Estimasi' : 'Estimate', tone: 'green', icon: ShieldCheck },
+    { id: 'forecast', label: id ? 'Proyeksi pendapatan' : 'Forecast revenue', value: money(365.3), detail: id ? '30 hari' : '30 days', delta: '+18%', status: id ? 'Proyeksi' : 'Forecast', tone: 'green', icon: TrendingUp },
+    { id: 'actual', label: id ? 'Pendapatan aktual' : 'Actual revenue', value: money(30), detail: id ? '−92% dari proyeksi' : '−92% vs forecast', delta: `+${money(5)}`, status: id ? 'Aktual' : 'Actual', tone: 'red', icon: PieChart },
+    { id: 'runway', label: id ? 'Ketahanan kas' : 'Runway', value: number.format(7.1), unit: id ? 'bulan' : 'months', detail: id ? 'skenario demo' : 'demo scenario', delta: `+${number.format(1.1)}`, status: id ? 'Estimasi' : 'Estimate', tone: 'yellow', icon: Hourglass },
   ];
   const selected = metrics.find((item) => item.id === metric) ?? metrics[3];
-  const currentData = financeData[metric][period];
-  const isMoney = metric !== 'runway';
-  const formatter = (value: number) => isMoney ? `Rp ${value.toFixed(value < 10 ? 1 : 0)}jt` : `${value.toFixed(1)} mo`;
-  const bars = periodLabels[period].map((label, index) => ({
-    label,
-    value: [3, 8, 11, 9, 16, 22, 30][index],
-    detail: id ? 'revenue aktual' : 'actual revenue',
+  const labels = id
+    ? { '7D': ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'], '30D': ['1 Agu', '5 Agu', '10 Agu', '15 Agu', '20 Agu', '25 Agu', '30 Agu'], '90D': ['Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov'], '1Y': ['Sep', 'Nov', 'Jan', 'Mar', 'Mei', 'Jul', 'Agu'] }[period]
+    : periodLabels[period];
+  const currentData = financeData[metric][period].map((point, index) => ({
+    ...point, label: labels[index],
+    ...(metric === 'forecast' && point.comparison !== undefined ? { value: point.comparison, comparison: point.value } : {}),
   }));
+  const formatter = metric === 'runway' ? (value: number) => `${number.format(value)} ${id ? 'bln' : 'mo'}` : money;
+  const actualLabel = id ? 'Pendapatan aktual' : 'Actual revenue';
+  const bars = financeData.actual[period].map((point, index) => ({ ...point, label: labels[index], detail: actualLabel }));
 
   return (
     <div className="tool-view-stack insight-view-stack">
       <MetricDeck items={metrics} activeId={metric} onSelect={setMetric} />
       <div className="insight-finance-toolbar">
-        <div><InsightStatus tone="green">{id ? 'Local demo · interaktif' : 'Local demo · interactive'}</InsightStatus><span>{id ? 'Klik metrik untuk mengubah fokus chart.' : 'Click a metric to change chart focus.'}</span></div>
+        <div><InsightStatus tone="green">{id ? 'Demo lokal · interaktif' : 'Local demo · interactive'}</InsightStatus><span>{id ? 'Pilih metrik untuk mengubah fokus grafik.' : 'Click a metric to change chart focus.'}</span></div>
         <div className="insight-inline-periods">
-          {(['7D', '30D', '90D', '1Y'] as ChartPeriod[]).map((value) => <button key={value} className={period === value ? 'is-active' : ''} onClick={() => setPeriod(value)}>{value}</button>)}
+          {(['7D', '30D', '90D', '1Y'] as ChartPeriod[]).map((value) => <button key={value} type="button" aria-pressed={period === value} className={period === value ? 'is-active' : ''} onClick={() => setPeriod(value)}>{id ? value.replace('D', 'H').replace('Y', 'T') : value}</button>)}
         </div>
       </div>
       <div className="insight-dashboard-split">
-        <InteractiveBarChart title={id ? 'Revenue aktual' : 'Actual revenue'} eyebrow={id ? 'Per periode' : 'Per period'} data={bars} formatValue={(value) => `Rp ${value}jt`} tone="purple" />
-        <DualTrendChart title={`${selected.label} · ${period}`} eyebrow={id ? 'Aktual vs pembanding' : 'Actual vs comparison'} data={currentData} primaryLabel={metric === 'forecast' ? (id ? 'Prediksi' : 'Forecast') : (id ? 'Aktual' : 'Actual')} comparisonLabel={metric === 'budget' ? (id ? 'Batas budget' : 'Budget limit') : metric === 'runway' ? (id ? 'Batas aman' : 'Safe line') : 'Forecast'} formatValue={formatter} curve="linear" />
+        <InteractiveBarChart title={actualLabel} eyebrow={id ? 'Per periode' : 'Per period'} data={bars} formatValue={money} tone="purple" />
+        <DualTrendChart title={`${selected.label} · ${periodLabel}`} eyebrow={id ? 'Tren dan pembanding' : 'Trend and comparison'} data={currentData} primaryLabel={selected.label} comparisonLabel={metric === 'budget' ? (id ? 'Batas anggaran' : 'Budget limit') : metric === 'runway' ? (id ? 'Batas aman' : 'Safe line') : metric === 'forecast' ? actualLabel : (id ? 'Proyeksi' : 'Forecast')} formatValue={formatter} curve="linear" />
       </div>
     </div>
   );
@@ -385,24 +371,16 @@ function MarketingView({ language }: { language: AppLanguage }) {
   );
 }
 
-function CalendarView({ language }: { language: AppLanguage }) {
-  const id = language === 'id';
-  const [selected, setSelected] = useState(14);
-  const [monthOffset, setMonthOffset] = useState(0);
-  const months = id ? ['Juni 2026', 'Juli 2026', 'Agustus 2026'] : ['June 2026', 'July 2026', 'August 2026'];
-  return (
-    <div className="calendar-tool-layout fluid-calendar-layout">
-      <section className="calendar-board">
-        <header><button onClick={() => setMonthOffset((value) => Math.max(-1, value - 1))}>‹</button><strong>{months[monthOffset + 1]}</strong><button onClick={() => setMonthOffset((value) => Math.min(1, value + 1))}>›</button><span /><button className="is-active">{id ? 'Bulan' : 'Month'}</button></header>
-        <div className="calendar-weekdays">{(id ? ['Sen','Sel','Rab','Kam','Jum','Sab','Min'] : ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']).map((day) => <span key={day}>{day}</span>)}</div>
-        <div className="calendar-cells">{Array.from({ length: 28 }, (_, index) => {
-          const day = index + 1;
-          return <button key={day} className={selected === day ? 'is-selected' : ''} onClick={() => setSelected(day)}><strong>{day}</strong>{[5,12,14,16,18,24].includes(day) && <i />}{selected === day && <small>{id ? '1 update' : '1 update'}</small>}</button>;
-        })}</div>
-      </section>
-      <aside className="calendar-detail"><span>{id ? 'Tanggal dipilih' : 'Selected date'}</span><h3>{selected} {months[monthOffset + 1]}</h3><article><Target size={18} /><div><strong>{id ? 'Review Opportunity Radar' : 'Review Opportunity Radar'}</strong><small>{id ? 'Pilih satu eksperimen untuk dijalankan minggu ini.' : 'Choose one experiment to run this week.'}</small></div><ArrowRight size={15} /></article></aside>
-    </div>
-  );
+function taskStatusLabel(done: boolean, indonesian: boolean) {
+  if (indonesian) return done ? 'Selesai' : 'Aktif';
+  return done ? 'Done' : 'Open';
+}
+
+function TaskStorageNotice({ visible, language }: { visible: boolean; language: AppLanguage }) {
+  if (!visible) return null;
+  return <p className="task-tool-empty" role="status">{language === 'id'
+    ? 'Penyimpanan browser gagal. Perubahan tugas hanya berlaku selama halaman ini terbuka.'
+    : 'Browser storage failed. Task changes are available until this page closes.'}</p>;
 }
 
 function MemoryView({ language }: { language: AppLanguage }) {
@@ -489,8 +467,31 @@ const workspaceCopy: Record<string, { en: [string,string]; id: [string,string] }
   'sub-chats': { en: ['Split complex work without losing context', 'Sub-chats inherit approved project memory but keep their own focused discussion.'], id: ['Pisahkan pekerjaan kompleks tanpa kehilangan konteks', 'Sub-chat mewarisi memori proyek yang disetujui namun tetap fokus.'] },
   'decision-room': { en: ['Humans and agents discuss one decision', 'Mention a person or agent, attach evidence, and require approval before action.'], id: ['Manusia dan agent membahas satu keputusan', 'Mention orang atau agent, lampirkan bukti, dan wajibkan approval.'] },
   'shared-memory': { en: ['Only approved context becomes shared', 'Private notes and agent findings stay separate until a human promotes them.'], id: ['Hanya konteks yang disetujui menjadi shared', 'Catatan pribadi dan temuan agent tetap terpisah sampai dipromosikan manusia.'] },
-  tasks: { en: ['Turn decisions into measurable actions', 'Every task keeps owner, deadline, evidence, and the decision that created it.'], id: ['Ubah keputusan menjadi aksi terukur', 'Setiap tugas menyimpan owner, deadline, bukti, dan keputusan pembentuknya.'] },
+  tasks: { en: ['Turn decisions into measurable actions', 'Tasks saved from chat appear on this device. Set a date to show them in Calendar.'], id: ['Ubah keputusan menjadi aksi terukur', 'Tugas dari chat tersimpan di perangkat ini. Pilih tanggal agar tampil di Kalender.'] },
 };
+
+function WorkspaceTaskList({ language }: { language: AppLanguage }) {
+  const id = language === 'id';
+  const { tasks, toggleTask, scheduleTask, storageError } = useDecisionTasks();
+  return (
+    <section className="workspace-folder-list clean-list workspace-task-list">
+      <header>
+        <span>{id ? 'Perangkat ini' : 'This device'}</span>
+        <strong>{id ? 'Tugas' : 'Tasks'}</strong>
+      </header>
+      {tasks.map((task) => (
+        <article className="workspace-task-row" key={task.id}>
+          <input type="checkbox" aria-label={task.title} checked={task.done} onChange={() => toggleTask(task.id)} />
+          <div><strong>{task.title}</strong><small>{taskStatusLabel(task.done, id)}</small></div>
+          <input type="date" aria-label={id ? `Jadwal ${task.title}` : `Schedule ${task.title}`} value={task.date}
+            onChange={(event) => scheduleTask(task.id, event.target.value)} />
+        </article>
+      ))}
+      {!tasks.length && <p className="task-tool-empty">{id ? 'Tugas yang kamu simpan dari chat akan muncul di sini.' : 'Tasks you save from chat appear here.'}</p>}
+      <TaskStorageNotice visible={storageError} language={language} />
+    </section>
+  );
+}
 
 function WorkspaceView({ toolId, project, language }: { toolId: ToolId; project?: Project; language: AppLanguage }) {
   const id = language === 'id';
@@ -498,9 +499,11 @@ function WorkspaceView({ toolId, project, language }: { toolId: ToolId; project?
   const [selected, setSelected] = useState(0);
   const folders = id ? ['Diskusi utama','Analisis peluang','Strategi kontak','Simulasi finance','Rencana eksekusi'] : ['Main discussion','Opportunity analysis','Contact strategy','Finance simulation','Execution plan'];
   return (
-    <div className="workspace-tool-layout fluid-workspace-layout">
+    <div className={`workspace-tool-layout fluid-workspace-layout${toolId === 'tasks' ? ' workspace-tasks-layout' : ''}`}>
       <section className="workspace-project-card"><span className="tool-kicker">{id ? 'Proyek aktif' : 'Active project'}</span><h3>{project?.name ?? 'Opportunity Intelligence OS'}</h3><p>{copy[0]}</p><small>{copy[1]}</small><button>{id ? 'Buka proyek' : 'Open project'} <ArrowRight size={14} /></button></section>
-      <section className="workspace-folder-list clean-list"><header><span>{id ? 'Struktur proyek' : 'Project structure'}</span><strong>Sub chats</strong></header>{folders.map((item,index) => <button key={item} className={selected === index ? 'is-selected' : ''} onClick={() => setSelected(index)}><span><MessageSquareMore size={15} /></span><div><strong>{item}</strong><small>{index === selected ? (id ? 'Aktif sekarang' : 'Active now') : (id ? 'Siap saat dibutuhkan' : 'Ready when needed')}</small></div><ArrowRight size={15} /></button>)}</section>
+      {toolId === 'tasks' ? <WorkspaceTaskList language={language} /> : (
+        <section className="workspace-folder-list clean-list"><header><span>{id ? 'Struktur proyek' : 'Project structure'}</span><strong>Sub chats</strong></header>{folders.map((item,index) => <button key={item} className={selected === index ? 'is-selected' : ''} onClick={() => setSelected(index)}><span><MessageSquareMore size={15} /></span><div><strong>{item}</strong><small>{index === selected ? (id ? 'Aktif sekarang' : 'Active now') : (id ? 'Siap saat dibutuhkan' : 'Ready when needed')}</small></div><ArrowRight size={15} /></button>)}</section>
+      )}
       <section className="workspace-memory-card"><BrainCircuit size={20} /><span>{id ? 'Memori proyek' : 'Project memory'}</span><strong>{project?.memory.currentFocus ?? (id ? 'UI chat-first dan contextual tools.' : 'Chat-first UI and contextual tools.')}</strong><small>{project?.memory.nextAction ?? (id ? 'Validasi aksi bernilai berikutnya.' : 'Validate the next useful action.')}</small></section>
     </div>
   );
@@ -569,11 +572,11 @@ export function ToolBody({
   switch (toolId) {
     case 'opportunity-board': return <OpportunityBoard language={language} />;
     case 'deep-analysis': return <DeepAnalysis language={language} />;
-    case 'quest-lab': return <QuestLab activeTab={questTab} onTabChange={onQuestTabChange} experimentEntry={experimentEntry} />;
+    case 'quest-lab': return <QuestLab language={language} activeTab={questTab} onTabChange={onQuestTabChange} experimentEntry={experimentEntry} />;
     case 'strategy': return <StrategyView language={language} />;
     case 'finance': return <FinanceView language={language} />;
     case 'marketing': return <MarketingView language={language} />;
-    case 'calendar': return <CalendarView language={language} />;
+    case 'calendar': return <WorkspaceCalendar language={language} />;
     case 'memory': return <MemoryView language={language} />;
     case 'maps': return <MapsView language={language} />;
     case 'agent-lab':

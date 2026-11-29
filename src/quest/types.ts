@@ -103,6 +103,7 @@ export interface ExperimentPlan {
   abTest?: {
     question: string;
     notes: string;
+    fictional?: boolean;
     sourceQuote: string;
     variantA: string;
     variantB: string;

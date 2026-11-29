@@ -72,7 +72,9 @@ function baseConversationForMode(state: IntelligenceState, mode: IntelligenceMod
   const projectless = state.conversations
     .filter((conversation) => conversation.mode === mode && !conversation.archived && !conversation.projectId)
     .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
-  return projectless[0]
+  // The original Home keeps its route even when older chat history is imported.
+  return projectless.find(conversation => conversation.id === 'chat-' + mode + '-home')
+    ?? projectless[0]
     ?? state.conversations.find((conversation) => conversation.id === state.activeConversationByMode[mode] && !conversation.archived)
     ?? state.conversations.find((conversation) => conversation.mode === mode && !conversation.archived);
 }
@@ -103,9 +105,10 @@ export function buildAppPath(
     return pathWithBase(`/${mode}/chat/${conversationSlug(conversation)}`);
   }
 
-  const segments = [mode, toolSegment(fullViewTool)];
+  const toolMode = TOOL_BY_ID[fullViewTool].mode;
+  const segments = [toolMode, toolSegment(fullViewTool)];
   if (fullViewTool === 'quest-lab') segments.push(subView ?? 'board');
-  if (!isBaseConversation(state, conversation)) segments.push(conversationSlug(conversation));
+  if (mode !== toolMode || !isBaseConversation(state, conversation)) segments.push(conversationSlug(conversation));
   return pathWithBase(`/${segments.join('/')}`);
 }
 
@@ -160,7 +163,7 @@ export function parseAppPath(pathname: string, state: IntelligenceState): Parsed
     cursor += 1;
   }
 
-  const conversation = conversationForMode(state, mode, segments[cursor]);
+  const conversation = resolveConversationBySlug(state, segments[cursor]) ?? conversationForMode(state, mode);
   return {
     mode,
     toolId: validTool,

@@ -1,0 +1,79 @@
+.intos-startup {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  justify-items: center;
+  gap: 22px;
+  min-height: 100dvh;
+  padding: 24px;
+  background: radial-gradient(ellipse at 50% 38%, #fff 0%, #f5f5f7 62%, #efeff1 100%);
+  color: #171719;
+  text-align: center;
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.intos-startup__mark {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  background: #fff;
+  border: 1px solid #e9e9ed;
+  border-radius: 26px;
+  box-shadow: 0 16px 52px #1e1e2710;
+}
+
+.intos-startup__mark img {
+  width: 47px;
+  height: 47px;
+  display: block;
+  object-fit: contain;
+}
+
+.intos-startup__meter {
+  position: relative;
+  display: block;
+  width: 76px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #dedee3;
+}
+
+.intos-startup__meter::before {
+  position: absolute;
+  content: "";
+  inset: 0 auto 0 0;
+  width: 44%;
+  border-radius: inherit;
+  background: #2b2b31;
+  animation: intos-startup-move 1.05s ease-in-out infinite alternate;
+}
+
+.intos-startup__error {
+  max-width: 24rem;
+  margin: 0;
+}
+
+.intos-startup__retry {
+  padding: 7px 13px;
+  border: 1px solid #dcdce2;
+  border-radius: 9px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.intos-startup.has-error .intos-startup__meter { display: none; }
+
+@keyframes intos-startup-move {
+  from { transform: translateX(0); }
+  to { transform: translateX(127%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intos-startup__meter::before { animation: none; transform: translateX(64%); }
+}

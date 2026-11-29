@@ -20,6 +20,7 @@ export const initialState: IntelligenceState = {
     compactMode: false,
     language: 'en',
     testingMode: true,
+    responseDepth: 'auto',
   },
   activeConversationId: 'chat-general-home',
   activeConversationByMode: {
@@ -97,14 +98,7 @@ export const initialState: IntelligenceState = {
       mode: 'opportunity',
       activeTool: 'opportunity-board',
       updatedAt: minutesAgo(24),
-      messages: [
-        {
-          id: 'm-op-base-1',
-          role: 'assistant',
-          content: 'Opportunity memory is active. Signals, assumptions, experiments, and decisions in this base stay separate from General, Development, Workspace, and System.',
-          createdAt: minutesAgo(25),
-        },
-      ],
+      messages: [],
     },
     {
       id: 'chat-development-home',
@@ -113,14 +107,7 @@ export const initialState: IntelligenceState = {
       mode: 'development',
       activeTool: 'agent-lab',
       updatedAt: minutesAgo(48),
-      messages: [
-        {
-          id: 'm-dev-base-1',
-          role: 'assistant',
-          content: 'Development memory keeps implementation decisions, agent evaluations, version notes, and release gates inside this base.',
-          createdAt: minutesAgo(48),
-        },
-      ],
+      messages: [],
     },
     {
       id: 'chat-workspace-home',
@@ -129,14 +116,7 @@ export const initialState: IntelligenceState = {
       mode: 'workspace',
       activeTool: 'projects',
       updatedAt: minutesAgo(70),
-      messages: [
-        {
-          id: 'm-work-base-1',
-          role: 'assistant',
-          content: 'Workspace memory tracks active projects, project summaries, owners, sub-chats, and the next committed action.',
-          createdAt: minutesAgo(70),
-        },
-      ],
+      messages: [],
     },
     {
       id: 'chat-system-home',
@@ -145,14 +125,7 @@ export const initialState: IntelligenceState = {
       mode: 'system',
       activeTool: 'data-sources',
       updatedAt: minutesAgo(90),
-      messages: [
-        {
-          id: 'm-system-base-1',
-          role: 'assistant',
-          content: 'System memory keeps API, source, integration, usage, and privacy decisions isolated from product conversations.',
-          createdAt: minutesAgo(90),
-        },
-      ],
+      messages: [],
     },
     {
       id: 'chat-algorithm-scan',

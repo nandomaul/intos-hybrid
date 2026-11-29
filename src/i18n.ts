@@ -65,13 +65,13 @@ export function t(language: AppLanguage, key: CopyKey): string {
 }
 
 const GROUP_ID_LABELS: Partial<Record<IntelligenceMode, string>> = {
-  general: 'Umum', opportunity: 'Peluang', development: 'Pengembangan', workspace: 'Workspace', system: 'Sistem',
+  general: 'Umum', opportunity: 'Peluang', development: 'Pengembangan', workspace: 'Ruang kerja', system: 'Sistem',
 };
 
 const TOOL_ID_LABELS: Partial<Record<ToolId, string>> = {
   'ask-anything': 'Tanya Apa Saja', 'new-analysis': 'Analisis Baru', 'daily-update': 'Pembaruan Harian', 'search-chat': 'Cari Chat', 'upload-source': 'Unggah Sumber',
-  'opportunity-board': 'Papan Peluang', 'deep-analysis': 'Analisis Mendalam', 'quest-lab': 'Algorithm Quest', strategy: 'Strategi', finance: 'Keuangan', marketing: 'Pemasaran', calendar: 'Kalender', memory: 'Memori Keputusan', maps: 'Peta',
-  'agent-lab': 'Lab Agent', 'training-progress': 'Progres Training', findings: 'Temuan', evaluation: 'Evaluasi', versions: 'Versi', 'promotion-gate': 'Gerbang Promosi',
+  'opportunity-board': 'Papan Peluang', 'deep-analysis': 'Analisis Mendalam', 'quest-lab': 'Eksperimen', strategy: 'Strategi', finance: 'Keuangan', marketing: 'Pemasaran', calendar: 'Kalender', memory: 'Memori Keputusan', maps: 'Peta',
+  'agent-lab': 'Lab Agen', 'training-progress': 'Kemajuan Pelatihan', findings: 'Temuan', evaluation: 'Evaluasi', versions: 'Versi', 'promotion-gate': 'Gerbang Promosi',
   projects: 'Proyek', 'sub-chats': 'Sub-chat', 'decision-room': 'Ruang Keputusan', 'shared-memory': 'Memori Bersama', tasks: 'Tugas',
   'data-sources': 'Sumber Data', 'api-ai': 'API & AI', integrations: 'Integrasi', usage: 'Penggunaan', settings: 'Pengaturan', trash: 'Sampah',
 };

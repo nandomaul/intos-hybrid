@@ -1,4 +1,5 @@
 import { defaultQuestLabState } from './seed';
+import { demoLanguage, isDemoSession, workspaceStorage } from '../decision/workspaceStorage';
 import type {
   DecisionAction,
   DecisionRecord,
@@ -19,12 +20,22 @@ function uid(prefix: string) {
 }
 
 function cloneDefaultState(): QuestLabState {
-  return JSON.parse(JSON.stringify(defaultQuestLabState)) as QuestLabState;
+  const state = JSON.parse(JSON.stringify(defaultQuestLabState)) as QuestLabState;
+  if (!isDemoSession) return state;
+  for (const board of Object.values(state.boards)) {
+    board.items = [];
+    board.boardStatus = 'EMPTY';
+    board.disclosure = demoLanguage === 'id'
+      ? 'Belum ada data untuk dianalisis pada sesi Labs ini.' : 'This Labs session has no data to analyze yet.';
+  }
+  state.selectedQuestId = null;
+  state.sources = [];
+  return state;
 }
 
 function readQuestState(): QuestLabState {
   const defaults = cloneDefaultState();
-  const raw = window.localStorage.getItem(QUEST_STORAGE_KEY);
+  const raw = workspaceStorage().getItem(QUEST_STORAGE_KEY);
   if (!raw) return defaults;
   const parsed = JSON.parse(raw) as Partial<QuestLabState>;
   const boards = { ...defaults.boards, ...(parsed.boards ?? {}) };
@@ -63,10 +74,10 @@ export async function updateQuestState(update: (current: QuestLabState) => Quest
   const commit = () => {
     const current = readQuestState();
     const next = update(current);
-    if (next !== current) window.localStorage.setItem(QUEST_STORAGE_KEY, JSON.stringify(next));
+    if (next !== current) workspaceStorage().setItem(QUEST_STORAGE_KEY, JSON.stringify(next));
     return next;
   };
-  return navigator.locks ? navigator.locks.request(QUEST_STORAGE_KEY, commit) : commit();
+  return !isDemoSession && navigator.locks ? navigator.locks.request(QUEST_STORAGE_KEY, commit) : commit();
 }
 
 function confidenceLabel(value: unknown) {
@@ -142,6 +153,7 @@ async function fetchWithTimeout(url: string, timeout = 1800) {
 }
 
 export async function loadBoardFromApi(platform: QuestPlatform): Promise<QuestBoard | null> {
+  if (isDemoSession) return null;
   try {
     const payload = await fetchWithTimeout(`${API_ROOT}/quest-board?platform=${platform}`);
     return normalizeApiBoard(payload, platform);

@@ -26,6 +26,7 @@ interface FluidDialogProps {
 export function FluidDialog({ dialog, language, onClose }: FluidDialogProps) {
   const [value, setValue] = useState(dialog?.initialValue ?? '');
   const inputRef = useRef<HTMLInputElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     setValue(dialog?.initialValue ?? '');
@@ -33,20 +34,17 @@ export function FluidDialog({ dialog, language, onClose }: FluidDialogProps) {
       const timeout = window.setTimeout(() => inputRef.current?.select(), 120);
       return () => window.clearTimeout(timeout);
     }
+    if (dialog?.type === 'confirm') cancelRef.current?.focus();
   }, [dialog]);
 
   useEffect(() => {
     if (!dialog) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
-      if (event.key === 'Enter' && (dialog.type === 'confirm' || value.trim())) {
-        dialog.onConfirm(dialog.type === 'prompt' ? value.trim() : undefined);
-        onClose();
-      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [dialog, onClose, value]);
+  }, [dialog, onClose]);
 
   return (
     <AnimatePresence>
@@ -91,11 +89,17 @@ export function FluidDialog({ dialog, language, onClose }: FluidDialogProps) {
                   value={value}
                   placeholder={dialog.placeholder}
                   onChange={(event) => setValue(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Enter' || event.nativeEvent.isComposing || !value.trim()) return;
+                    event.preventDefault();
+                    dialog.onConfirm(value.trim());
+                    onClose();
+                  }}
                 />
               </label>
             )}
             <footer>
-              <motion.button className="dialog-cancel" onClick={onClose} whileTap={{ scale: 0.96 }}>
+              <motion.button type="button" ref={cancelRef} className="dialog-cancel" onClick={onClose} whileTap={{ scale: 0.96 }}>
                 {dialog.cancelLabel ?? t(language, 'cancel')}
               </motion.button>
               <motion.button

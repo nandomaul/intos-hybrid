@@ -1,0 +1,113 @@
+.offline-indicator,
+.offline-dismiss {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #606168;
+  cursor: pointer;
+}
+
+.offline-indicator {
+  width: 42px;
+  height: 42px;
+}
+
+.offline-indicator:hover,
+.offline-indicator[aria-expanded='true'],
+.offline-dismiss:hover {
+  background: #ededf0;
+  color: #171719;
+}
+
+.icon-rail .offline-indicator {
+  color: rgba(255, 255, 255, .67);
+}
+
+.icon-rail .offline-indicator:hover,
+.icon-rail .offline-indicator[aria-expanded='true'] {
+  background: rgba(255, 255, 255, .11);
+  color: #fff;
+}
+
+.offline-popover {
+  box-sizing: border-box;
+  position: fixed;
+  z-index: 90;
+  width: min(304px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 14px;
+  border: 1px solid #e3e3e7;
+  border-radius: 16px;
+  background: #fff;
+  color: #171719;
+  box-shadow: 0 16px 40px rgba(23, 23, 25, .13);
+}
+
+.offline-popover-heading,
+.offline-popover-heading > span,
+.offline-settings-heading,
+.offline-settings-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.offline-popover-heading {
+  justify-content: space-between;
+  font-size: 14px;
+}
+
+.offline-dismiss {
+  width: 30px;
+  height: 30px;
+}
+
+.offline-popover p,
+.offline-settings p {
+  margin: 7px 0;
+  color: #606168;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.offline-popover .offline-status {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #f3f3f5;
+}
+
+.offline-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  margin: 4px 0;
+  padding: 6px 11px;
+  border: 1px solid #e0e0e5;
+  border-radius: 10px;
+  background: #fff;
+  color: #303136;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.offline-action:hover:not(:disabled) { background: #eeeef0; }
+.offline-action:disabled { opacity: .56; cursor: wait; }
+
+.offline-settings {
+  margin: 16px 0;
+  padding: 14px 15px;
+  border: 1px solid #e3e3e7;
+  border-radius: 13px;
+  background: #f9f9fa;
+}
+
+.offline-settings-heading { font-size: 14px; }
+.offline-settings-actions { flex-wrap: wrap; }

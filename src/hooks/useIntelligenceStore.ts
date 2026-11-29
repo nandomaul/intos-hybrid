@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DEFAULT_TOOL_BY_MODE, TOOL_BY_ID } from '../data/toolCatalog';
 import { initialState } from '../data/seed';
+import { importStudioThreads } from '../decision/importThreads';
+import { judgeSampleConversations, translateJudgeSamples } from '../decision/judgeSamples';
+import { demoLanguage, isDemoSession, workspaceStorage } from '../decision/workspaceStorage';
 import type {
   BaseMemory,
   ChatMessage,
@@ -114,8 +117,57 @@ function migrateDemoContent(parsed: IntelligenceState): IntelligenceState {
   };
 }
 
+// Retire the old welcome notes by ID without removing user-written history.
+const retiredWelcomeMessages = new Set(['m-op-base-1', 'm-dev-base-1', 'm-work-base-1', 'm-system-base-1']);
+
+function normalizePreferences(preferences: UserPreferences | undefined): UserPreferences {
+  const avatar = preferences?.avatarDataUrl;
+  return {
+    name: typeof preferences?.name === 'string' ? preferences.name.slice(0, 80) : initialState.preferences.name,
+    plan: preferences?.plan ?? initialState.preferences.plan,
+    memoryEnabled: preferences?.memoryEnabled ?? true,
+    compactMode: preferences?.compactMode ?? false,
+    language: preferences?.language === 'id' ? 'id' : 'en',
+    testingMode: preferences?.testingMode ?? true,
+    responseDepth: preferences?.responseDepth === 'brief' || preferences?.responseDepth === 'deep'
+      ? preferences.responseDepth : 'auto',
+    fullName: typeof preferences?.fullName === 'string' ? preferences.fullName.slice(0, 80) : undefined,
+    username: typeof preferences?.username === 'string' ? preferences.username.slice(0, 40) : undefined,
+    personalContext: typeof preferences?.personalContext === 'string' ? preferences.personalContext.slice(0, 1200) : undefined,
+    avatarDataUrl: typeof avatar === 'string' && avatar.length <= 200_000
+      && /^data:image\/(?:jpeg|png|webp);base64,[a-z\d+/]+={0,2}$/i.test(avatar) ? avatar : undefined,
+    appearanceTheme: preferences?.appearanceTheme === 'dark' || preferences?.appearanceTheme === 'system'
+      ? preferences.appearanceTheme : 'light',
+  };
+}
+
+function newWorkspaceState(): IntelligenceState {
+  if (!isDemoSession) return initialState;
+  const language = demoLanguage ?? 'en';
+  const now = new Date().toISOString();
+  return {
+    ...initialState,
+    preferences: { ...initialState.preferences, language, plan: 'Labs', name: language === 'id' ? 'Tamu' : 'Guest' },
+    projects: [],
+    conversations: [
+      ...MODES.map(mode => ({
+        ...createBlankConversation(mode),
+        id: initialState.activeConversationByMode[mode],
+      })),
+      ...judgeSampleConversations(language),
+    ],
+    baseMemories: Object.fromEntries(MODES.map(mode => [mode, {
+      mode, title: baseTitle(mode), summary: language === 'id' ? 'Belum ada konteks.' : 'No context saved yet.',
+      lastUserMessage: '', messageCount: 0, updatedAt: now,
+    }])) as Record<IntelligenceMode, BaseMemory>,
+  };
+}
+
 function normalizeState(parsed: IntelligenceState): IntelligenceState {
-  let conversations = (parsed.conversations ?? []).map(normalizeConversation);
+  const conversations = (parsed.conversations ?? []).map(normalizeConversation).map(conversation => ({
+    ...conversation,
+    messages: conversation.messages.filter(message => !retiredWelcomeMessages.has(message.id)),
+  }));
   const projects = parsed.projects ?? [];
 
   for (const mode of MODES) {
@@ -157,27 +209,21 @@ function normalizeState(parsed: IntelligenceState): IntelligenceState {
     activeMode: activeConversation.mode,
     activeTool: activeConversation.activeTool,
     canvasExpanded: parsed.canvasExpanded ?? true,
-    preferences: {
-      name: parsed.preferences?.name ?? initialState.preferences.name,
-      plan: parsed.preferences?.plan ?? initialState.preferences.plan,
-      memoryEnabled: parsed.preferences?.memoryEnabled ?? true,
-      compactMode: parsed.preferences?.compactMode ?? false,
-      language: parsed.preferences?.language ?? 'en',
-      testingMode: parsed.preferences?.testingMode ?? true,
-    },
+    preferences: normalizePreferences(parsed.preferences),
   };
 }
 
 function loadState(): IntelligenceState {
+  const fresh = newWorkspaceState();
+  let state = fresh;
   try {
-    const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (!saved) return normalizeState(initialState);
-    const parsed = JSON.parse(saved) as IntelligenceState;
-    if (!parsed.conversations?.length || !parsed.projects) return normalizeState(initialState);
-    return normalizeState(migrateDemoContent(parsed));
-  } catch {
-    return normalizeState(initialState);
-  }
+    const saved = workspaceStorage().getItem(STORAGE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved) as IntelligenceState;
+      if (parsed.conversations?.length && parsed.projects) state = migrateDemoContent(parsed);
+    }
+    return normalizeState(isDemoSession ? state : importStudioThreads(state, STORAGE_KEY));
+  } catch { return normalizeState(fresh); }
 }
 
 export function useIntelligenceStore() {
@@ -185,7 +231,7 @@ export function useIntelligenceStore() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      workspaceStorage().setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (error) {
       console.warn('INTOS local memory is full; the current session will keep running without persisting the newest large attachment.', error);
     }
@@ -309,6 +355,9 @@ export function useIntelligenceStore() {
   const addMessage = useCallback((conversationId: string, message: ChatMessage) => {
     setState((current) => {
       const now = new Date().toISOString();
+      // A reset, delete or import can remove the originating message while inference is running.
+      const target = current.conversations.find(item => item.id === conversationId);
+      if (!target || target.archived || (message.replyTo && !target.messages.some(item => item.id === message.replyTo))) return current;
       let targetProjectId: string | undefined;
       let targetMode: IntelligenceMode = current.activeMode;
       let nextMemory: BaseMemory | undefined;
@@ -545,12 +594,18 @@ export function useIntelligenceStore() {
   }, []);
 
   const updatePreferences = useCallback((updates: Partial<UserPreferences>) => {
-    setState((current) => ({ ...current, preferences: { ...current.preferences, ...updates } }));
+    setState((current) => {
+      const preferences = { ...current.preferences, ...updates };
+      if (!isDemoSession || !updates.language || updates.language === current.preferences.language) {
+        return { ...current, preferences };
+      }
+      return normalizeState({ ...current, preferences, conversations: translateJudgeSamples(current.conversations, updates.language) });
+    });
   }, []);
 
   const resetPrototype = useCallback(() => {
-    window.localStorage.removeItem(STORAGE_KEY);
-    setState(normalizeState(initialState));
+    workspaceStorage().removeItem(STORAGE_KEY);
+    setState(normalizeState(newWorkspaceState()));
   }, []);
 
   return {

@@ -12,9 +12,9 @@ type ABCounts = Pick<ABExperimentResult, 'variantA' | 'variantB'>;
 type ResultInput = ABCounts & Pick<ABExperimentResult, 'source'>;
 
 export const abDecisionLabels: Record<ABDecisionAction, string> = {
-  ADOPT_B: 'Adopt B',
-  KEEP_A: 'Keep A',
-  CONTINUE_TESTING: 'Continue testing',
+  ADOPT_B: 'Gunakan B',
+  KEEP_A: 'Pertahankan A',
+  CONTINUE_TESTING: 'Lanjutkan pengujian',
 };
 
 export const fictionalResults: ResultInput = {
@@ -26,8 +26,8 @@ export const fictionalResults: ResultInput = {
 export function resultsError({ variantA, variantB }: ABCounts) {
   for (const variant of [variantA, variantB]) {
     if (!Number.isSafeInteger(variant.visits) || !Number.isSafeInteger(variant.inquiries)
-      || variant.visits < 0 || variant.inquiries < 0) return 'Enter whole numbers of zero or more.';
-    if (variant.inquiries > variant.visits) return 'Qualified inquiries cannot exceed visits.';
+      || variant.visits < 0 || variant.inquiries < 0) return 'Masukkan bilangan bulat nol atau lebih.';
+    if (variant.inquiries > variant.visits) return 'Jumlah tindakan tidak boleh melebihi jumlah observasi.';
   }
   return '';
 }
@@ -76,13 +76,13 @@ export function startABExperiment(draft: Pick<ExperimentPlan, 'id' | 'updatedAt'
     const saved = current.drafts.find((plan) => plan.id === draft.id);
     if (!saved) {
       if (current.abExperiments.some((item) => item.id === draft.id)) return current;
-      throw new Error('This draft is no longer available. Reopen a saved draft.');
+      throw new Error('Draft ini sudah tidak tersedia. Buka kembali draft tersimpan.');
     }
-    if (saved.updatedAt !== draft.updatedAt) throw new Error('This draft changed in another tab. Reopen it to check the latest rule.');
+    if (saved.updatedAt !== draft.updatedAt) throw new Error('Draft berubah di tab lain. Buka kembali dan periksa aturan terbaru.');
     if (saved.status !== 'DRAFT' || !saved.abTest
       || saved.minimumExposures === null || !Number.isSafeInteger(saved.minimumExposures) || saved.minimumExposures < 1
       || !Number.isFinite(saved.abTest.targetDeltaPp) || saved.abTest.targetDeltaPp <= 0 || saved.abTest.targetDeltaPp > 100) {
-      throw new Error('Save a valid A/B draft before starting.');
+      throw new Error('Simpan draft A/B yang valid sebelum memulai.');
     }
     const now = new Date().toISOString();
     const experiment: ABExperiment = {
@@ -107,9 +107,9 @@ export function saveABResults(experimentId: string, input: ResultInput, previous
   if (error) throw new Error(error);
   return updateQuestState((current) => {
     const experiment = current.abExperiments.find((item) => item.id === experimentId);
-    if (!experiment || experiment.status !== 'RUNNING') throw new Error('This experiment has closed.');
+    if (!experiment || experiment.status !== 'RUNNING') throw new Error('Eksperimen ini telah ditutup.');
     if (experiment.result && sameABResults(input, experiment.result)) return current;
-    if (experiment.result?.id !== previousResultId) throw new Error('The saved results changed. Reopen the experiment before updating them.');
+    if (experiment.result?.id !== previousResultId) throw new Error('Hasil telah berubah. Buka lagi eksperimen sebelum memperbaruinya.');
     const now = new Date().toISOString();
     const result: ABExperimentResult = { ...input, id: crypto.randomUUID(), recordedAt: now };
     return {
@@ -123,19 +123,19 @@ export function saveABResults(experimentId: string, input: ResultInput, previous
 export function recordABDecision(experimentId: string, resultId: string, action: ABDecisionAction, reason: string) {
   const trimmedReason = reason.trim();
   if (!Object.hasOwn(abDecisionLabels, action) || !trimmedReason || trimmedReason.length > 2000) {
-    throw new Error('Choose a decision and enter a reason of up to 2,000 characters.');
+    throw new Error('Pilih keputusan dan isi alasan hingga 2.000 karakter.');
   }
   return updateQuestState((current) => {
     const experiment = current.abExperiments.find((item) => item.id === experimentId);
     if (!experiment?.result || experiment.result.id !== resultId) {
-      throw new Error('The saved results changed. Reopen the experiment to review them before deciding.');
+      throw new Error('Hasil telah berubah. Buka lagi eksperimen dan tinjau sebelum mengambil keputusan.');
     }
     const recorded = experiment.decisions.find((item) => item.result.id === resultId);
     if (recorded) {
       if (recorded.action === action && recorded.reason === trimmedReason) return current;
-      throw new Error('A decision is already recorded for these results.');
+      throw new Error('Keputusan untuk hasil ini sudah tercatat.');
     }
-    if (experiment.status !== 'RUNNING') throw new Error('This experiment has closed.');
+    if (experiment.status !== 'RUNNING') throw new Error('Eksperimen ini telah ditutup.');
 
     const now = new Date().toISOString();
     const decision: ABExperimentDecision = {

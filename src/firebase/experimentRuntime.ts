@@ -1,5 +1,6 @@
 import { CustomProvider, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import { createHybridRuntime } from './hybrid';
+import { isDemoSession } from '../decision/workspaceStorage';
 
 const config = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY?.trim(),
@@ -9,10 +10,11 @@ const config = {
 const isLocalDevelopment = import.meta.env.DEV
   && ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
 const siteKey = import.meta.env.VITE_FIREBASE_APPCHECK_SITE_KEY?.trim();
-export const hasFirebaseConfig = Boolean(config.apiKey && config.projectId && config.appId);
+export const hasFirebaseConfig = !isDemoSession && Boolean(config.apiKey && config.projectId && config.appId);
 export const canUseCloudFallback = hasFirebaseConfig && (isLocalDevelopment || Boolean(siteKey));
 
 function createAppCheckProvider() {
+  if (isDemoSession) throw new Error('Labs does not use Firebase App Check.');
   if (isLocalDevelopment) {
     const debugToken = window.prompt('Firebase App Check debug token for local testing. Leave blank to use this browser’s token.')?.trim();
     const debugWindow = window as Window & { FIREBASE_APPCHECK_DEBUG_TOKEN?: boolean | string };

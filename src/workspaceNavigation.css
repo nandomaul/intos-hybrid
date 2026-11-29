@@ -1,0 +1,117 @@
+.route-motion-workspace {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .main-stage > .route-motion {
+    --route-shift: 15px;
+    animation: intos-route-settle .28s cubic-bezier(.22,.72,.24,1) both !important;
+  }
+  .main-stage > .route-motion-chat {
+    --route-shift: -12px;
+  }
+  @keyframes intos-route-settle {
+    from { translate: var(--route-shift) 0; }
+    to { translate: 0 0; }
+  }
+}
+
+.intos-mobile-offline:empty {
+  display: none;
+}
+
+.mobile-brand + .intos-mobile-offline {
+  margin-left: auto;
+  margin-right: 8px;
+}
+
+.opportunity-chart-region {
+  container-type: inline-size;
+}
+
+@container (max-width: 930px) {
+  .opportunity-chart-region .insight-metric-deck {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 570px) {
+  .opportunity-chart-region .insight-metric-deck {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.rail-button[data-tooltip]:focus-visible::after {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0);
+}
+
+@media (max-width: 1024px) {
+  .chat-mode-stage .chat-viewport {
+    --chat-edge-top: calc(54px + env(safe-area-inset-top));
+  }
+
+  .chat-mode-stage .chat-inner {
+    padding-top: calc(70px + env(safe-area-inset-top));
+  }
+
+  .mobile-brand + .intos-mobile-offline {
+    position: absolute;
+    top: calc(9px + env(safe-area-inset-top));
+    right: 55px;
+    margin: 0;
+  }
+}
+
+.lab-session-label {
+  position: absolute;
+  z-index: 3;
+  top: 13px;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  border-radius: 7px;
+  background: var(--surface-solid, #fff);
+  color: var(--text-soft, #62636b);
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.labs-open {
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.base-memory-details {
+  margin: 16px 0;
+  font-size: 13px;
+}
+.base-memory-details summary {
+  padding-bottom: 9px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+@media (max-width: 1024px) {
+  .main-stage .mobile-topbar {
+    grid-template-columns: 76px minmax(0,1fr) 76px;
+  }
+  .mobile-account-buttons {
+    grid-column: 3;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 3px;
+  }
+  .mobile-brand + .intos-mobile-offline { right: 93px; }
+  .lab-session-label { top: calc(60px + env(safe-area-inset-top)); }
+  .app-shell.full-view-active .lab-session-label { top: 55px; display: none; }
+}

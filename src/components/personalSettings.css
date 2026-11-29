@@ -1,0 +1,129 @@
+.personal-settings .settings-lead { margin-bottom: 23px; }
+
+.personal-profile-photo {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+  padding-block: 2px 19px;
+  border-bottom: 1px solid var(--line);
+}
+
+.personal-avatar {
+  position: relative;
+  width: 76px;
+  height: 76px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--surface-subtle);
+  color: var(--text-soft);
+}
+
+.personal-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.personal-photo-controls { display: grid; gap: 4px; }
+.personal-photo-controls > strong { font-size: 14px; }
+.personal-profile-fields .settings-field { gap: 7px; margin-bottom: 16px; }
+
+.personal-profile-fields .settings-field label,
+.personal-memory-form .settings-field { color: var(--text); }
+
+.personal-settings small,
+.personal-memory-form :is(p, small) {
+  display: block;
+  color: var(--text-soft);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.personal-settings .personal-settings-error { color: var(--personal-error, #993342); }
+
+.personal-settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-top: 5px;
+}
+
+.personal-settings-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 7px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--surface-solid);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.personal-settings-actions button:hover:not(:disabled) { background: var(--surface-subtle); }
+.personal-settings-actions button:disabled { opacity: .6; cursor: default; }
+
+.personal-memory-form { margin-bottom: 21px; }
+.personal-memory-form .settings-field { gap: 8px; margin-bottom: 0; }
+.personal-memory-form textarea {
+  width: 100%;
+  min-height: 96px;
+  resize: vertical;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface-solid);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 450;
+  line-height: 1.5;
+}
+
+.personal-memory-form > p { margin: 6px 0; }
+.personal-memory-form .personal-settings-actions button:not(:disabled) {
+  background: var(--appearance-primary, #252527);
+  color: var(--appearance-primary-ink, #fff);
+}
+.personal-memory-form .personal-settings-actions button:hover:not(:disabled) { background: var(--appearance-primary-hover, #3d3d43); }
+.personal-memory-toggle { margin-top: 15px; }
+.personal-memory-toggle div > span { max-width: 45ch; }
+
+.appearance-theme-options { min-inline-size: 0; margin: 13px 0 23px; padding: 0; border: 0; }
+.appearance-theme-options legend { margin-bottom: 9px; font-size: 12px; font-weight: 700; }
+.appearance-theme-options > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.appearance-theme-options label { position: relative; min-width: 0; cursor: pointer; }
+.appearance-theme-options input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.appearance-theme-options label > span {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  min-height: 74px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface-solid);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.appearance-theme-options label:hover > span { background: var(--surface-subtle); }
+.appearance-theme-options input:checked + span {
+  border-color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--text);
+}
+.appearance-theme-options input:focus-visible + span { outline: 2px solid #739bef; outline-offset: 2px; }
+:is(.personal-settings, .personal-memory-form) .settings-toggle-row strong { font-size: 13px; }
+:is(.personal-settings, .personal-memory-form) .settings-toggle-row div span { font-size: 12px; }

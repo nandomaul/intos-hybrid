@@ -1,6 +1,6 @@
-import { useEffect, useId, useMemo, useState, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { Activity, ArrowUpRight, Info, Sparkles, TrendingUp } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { appleSpring } from '../motion';
 import type { AppLanguage } from '../types';
 import './insightCharts.css';
@@ -20,6 +20,7 @@ export interface MetricItem {
   id: string;
   label: string;
   value: string;
+  unit?: string;
   detail: string;
   delta?: string;
   status?: string;
@@ -48,7 +49,7 @@ export function MetricDeck({ items, activeId, onSelect }: MetricDeckProps) {
                 <span>{item.label}</span>
                 {item.status && <em>{item.status}</em>}
               </span>
-              <strong>{item.value}</strong>
+              <strong>{item.value}{item.unit && <> <small>{item.unit}</small></>}</strong>
               <span className="insight-metric-footline">
                 {item.delta && <b>{item.delta}</b>}
                 <small>{item.detail}</small>
@@ -79,17 +80,89 @@ interface PointGeometry {
   y: number;
 }
 
-interface NormalizedSeries {
-  min: number;
-  max: number;
-  ticks: number[];
+interface SeriesGeometry {
   points: PointGeometry[];
   comparison: PointGeometry[];
 }
 
+interface NormalizedSeries extends SeriesGeometry {
+  ticks: number[];
+}
+
 const PLOT_TOP = 18;
 const PLOT_BOTTOM = 278;
-const PLOT_HEIGHT = PLOT_BOTTOM - PLOT_TOP;
+const VIEWBOX_HEIGHT = 300;
+
+interface ChartTooltipProps {
+  point?: PointGeometry;
+  target?: HTMLElement | null;
+  variant?: 'compact' | 'bar';
+  children: ReactNode;
+}
+
+function ChartTooltip({ point, target, variant, children }: ChartTooltipProps) {
+  const pointAnchor = useRef<HTMLSpanElement>(null);
+  const tooltip = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const card = tooltip.current;
+    const anchor = target ?? pointAnchor.current;
+    const stage = card?.offsetParent;
+    if (!card || !anchor || !(stage instanceof HTMLElement)) return;
+
+    const place = () => {
+      const edge = 8;
+      const gap = 12;
+      const box = stage.getBoundingClientRect();
+      const mark = anchor.getBoundingClientRect();
+      const x = (mark.left + mark.right) / 2 - box.left;
+      const y = mark.top - box.top;
+      const rightLimit = stage.clientWidth - card.offsetWidth - edge;
+      const bottomLimit = stage.clientHeight - card.offsetHeight - edge;
+      const right = x + gap;
+      const left = x - card.offsetWidth - gap;
+      const above = y - card.offsetHeight - gap;
+      const below = y + gap;
+      card.style.left = `${Math.max(edge, Math.min(rightLimit, right <= rightLimit ? right : left))}px`;
+      card.style.top = `${Math.max(edge, Math.min(bottomLimit, above >= edge ? above : below))}px`;
+    };
+
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(stage);
+    observer.observe(card);
+    observer.observe(anchor);
+    return () => observer.disconnect();
+  }, [point, target]);
+
+  return (
+    <>
+      {point && (
+        <span ref={pointAnchor} className="insight-tooltip-anchor" aria-hidden="true" style={{
+          left: `calc(var(--plot-left) + (100% - var(--plot-left) - var(--plot-right)) * ${point.x / 1000})`,
+          top: `calc(var(--plot-top) + (100% - var(--plot-top) - var(--plot-bottom)) * ${point.y / VIEWBOX_HEIGHT})`,
+        }} />
+      )}
+      <motion.div
+        ref={tooltip}
+        className={`insight-chart-tooltip${variant ? ` ${variant}` : ''}`}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: .12 }}
+      >
+        {children}
+      </motion.div>
+    </>
+  );
+}
+
+function nearestPoint(plot: HTMLDivElement | null, clientX: number, pointCount: number) {
+  if (!plot || !pointCount) return null;
+  const rect = plot.getBoundingClientRect();
+  const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(rect.width, 1)));
+  return Math.round(ratio * (pointCount - 1));
+}
 
 function niceStep(span: number, count: number) {
   const rough = Math.max(span / Math.max(count - 1, 1), Number.EPSILON);
@@ -99,7 +172,7 @@ function niceStep(span: number, count: number) {
   return factor * magnitude;
 }
 
-function normalizePoints(data: TrendPoint[], tickCount = 5): NormalizedSeries {
+function normalizePoints(data: TrendPoint[], tickCount = 5, alignToGrid = false): NormalizedSeries {
   const values = data.flatMap((point) => point.comparison === undefined ? [point.value] : [point.value, point.comparison]);
   const rawMin = Math.min(...values);
   const rawMax = Math.max(...values);
@@ -110,18 +183,58 @@ function normalizePoints(data: TrendPoint[], tickCount = 5): NormalizedSeries {
   if (min === max) max = min + step * (tickCount - 1);
   const range = Math.max(max - min, 1);
   const ticks = Array.from({ length: tickCount }, (_, index) => max - ((max - min) * index) / (tickCount - 1));
+  const plotTop = alignToGrid ? 0 : PLOT_TOP;
+  const plotBottom = alignToGrid ? VIEWBOX_HEIGHT : PLOT_BOTTOM;
   const makePoint = (value: number, index: number): PointGeometry => ({
     x: data.length === 1 ? 500 : (index / (data.length - 1)) * 1000,
-    y: PLOT_BOTTOM - ((value - min) / range) * PLOT_HEIGHT,
+    y: plotBottom - ((value - min) / range) * (plotBottom - plotTop),
   });
 
   return {
-    min,
-    max,
     ticks,
     points: data.map((point, index) => makePoint(point.value, index)),
     comparison: data.map((point, index) => makePoint(point.comparison ?? point.value, index)),
   };
+}
+
+function useSeriesGeometry(normalized: NormalizedSeries, animateGeometry: boolean): SeriesGeometry {
+  const reducedMotion = useReducedMotion();
+  const [geometry, setGeometry] = useState<SeriesGeometry>(normalized);
+  const current = useRef<SeriesGeometry>(normalized);
+
+  useLayoutEffect(() => {
+    const from = current.current;
+    if (from === normalized) return;
+    // Change straight to the destination when the series has a different number of samples.
+    if (!animateGeometry || reducedMotion || from.points.length !== normalized.points.length) {
+      current.current = normalized;
+      setGeometry(normalized);
+      return;
+    }
+
+    let request = 0;
+    const start = performance.now();
+    function frame(now: number) {
+      const elapsed = Math.max(0, Math.min((now - start) / 360, 1));
+      const progress = 1 - ((1 - elapsed) ** 3);
+      const interpolate = (series: PointGeometry[], destination: PointGeometry[]) =>
+        series.map((point, index) => ({
+          x: point.x + (destination[index].x - point.x) * progress,
+          y: point.y + (destination[index].y - point.y) * progress,
+        }));
+
+      current.current = elapsed < 1 ? {
+        points: interpolate(from.points, normalized.points),
+        comparison: interpolate(from.comparison, normalized.comparison),
+      } : normalized;
+      setGeometry(current.current);
+      if (elapsed < 1) request = window.requestAnimationFrame(frame);
+    }
+    request = window.requestAnimationFrame(frame);
+    return () => window.cancelAnimationFrame(request);
+  }, [animateGeometry, normalized, reducedMotion]);
+
+  return animateGeometry && !reducedMotion && geometry.points.length === normalized.points.length ? geometry : normalized;
 }
 
 function buildPath(points: PointGeometry[], curve: ChartCurve) {
@@ -194,6 +307,7 @@ interface AreaTrendChartProps {
   comparisonLabel?: string;
   language?: AppLanguage;
   curve?: ChartCurve;
+  animateGeometry?: boolean;
   legend?: ReactNode;
 }
 
@@ -212,29 +326,22 @@ export function AreaTrendChart({
   comparisonLabel,
   language = 'en',
   curve = 'linear',
+  animateGeometry = false,
   legend,
 }: AreaTrendChartProps) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const pointLayer = useRef<HTMLDivElement>(null);
   const gradientId = useId().replace(/:/g, '');
-  const normalized = useMemo(() => normalizePoints(data), [data]);
-  const path = useMemo(() => buildPath(normalized.points, curve), [curve, normalized.points]);
-  const comparisonPath = useMemo(() => buildPath(normalized.comparison, curve), [curve, normalized.comparison]);
+  const normalized = useMemo(() => normalizePoints(data, 5, animateGeometry), [animateGeometry, data]);
+  const geometry = useSeriesGeometry(normalized, animateGeometry);
+  const path = useMemo(() => buildPath(geometry.points, curve), [curve, geometry.points]);
+  const comparisonPath = useMemo(() => buildPath(geometry.comparison, curve), [curve, geometry.comparison]);
   const active = activeIndex === null ? null : data[activeIndex];
-  const activePoint = activeIndex === null ? null : normalized.points[activeIndex];
-  const activeComparison = activeIndex === null ? null : normalized.comparison[activeIndex];
+  const activePoint = activeIndex === null ? null : geometry.points[activeIndex];
 
   useEffect(() => {
     setActiveIndex(null);
   }, [data, period, valueLabel]);
-
-  const selectNearest = (clientX: number, currentTarget: HTMLDivElement) => {
-    const rect = currentTarget.getBoundingClientRect();
-    const plotLeft = 54;
-    const plotRight = 22;
-    const plotWidth = Math.max(rect.width - plotLeft - plotRight, 1);
-    const ratio = Math.max(0, Math.min(1, (clientX - rect.left - plotLeft) / plotWidth));
-    setActiveIndex(Math.round(ratio * (data.length - 1)));
-  };
 
   return (
     <section className={`insight-chart-card tone-${tone}`}>
@@ -255,8 +362,8 @@ export function AreaTrendChart({
       </header>
 
       <div
-        className="insight-chart-plot"
-        onPointerMove={(event) => selectNearest(event.clientX, event.currentTarget)}
+        className={`insight-chart-plot ${animateGeometry ? 'insight-morph-plot' : ''}`}
+        onPointerMove={(event) => setActiveIndex(nearestPoint(pointLayer.current, event.clientX, data.length))}
         onPointerLeave={() => setActiveIndex(null)}
       >
         <div className="insight-y-axis" aria-hidden="true">
@@ -270,7 +377,20 @@ export function AreaTrendChart({
           {data.map((point, index) => <i key={`${point.label}-${index}`} />)}
         </div>
 
-        <AnimatePresence mode="sync" initial={false}>
+        {animateGeometry ? (
+          <svg viewBox="0 0 1000 300" preserveAspectRatio="none" role="img" aria-label={`${title} ${period}`}>
+            <defs>
+              <linearGradient id={`${gradientId}-morph-area`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="currentColor" stopOpacity=".14" />
+                <stop offset="70%" stopColor="currentColor" stopOpacity=".035" />
+                <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            {path && <path className="insight-area-fill" d={`${path} L ${geometry.points.at(-1)?.x},${VIEWBOX_HEIGHT} L ${geometry.points[0].x},${VIEWBOX_HEIGHT} Z`} fill={`url(#${gradientId}-morph-area)`} />}
+            {comparisonLabel && <path className="insight-comparison-line" d={comparisonPath} fill="none" vectorEffect="non-scaling-stroke" />}
+            <path className="insight-main-line" d={path} fill="none" vectorEffect="non-scaling-stroke" />
+          </svg>
+        ) : <AnimatePresence mode="sync" initial={false}>
           <motion.svg
             key={`${period}-${valueLabel}-${curve}`}
             viewBox="0 0 1000 300"
@@ -304,48 +424,45 @@ export function AreaTrendChart({
             {comparisonLabel && <motion.path className="insight-comparison-line" d={comparisonPath} fill="none" vectorEffect="non-scaling-stroke" initial={{ pathLength: 0, opacity: .18 }} animate={{ pathLength: 1, opacity: .82 }} transition={{ duration: .72, ease: [0.22, 1, 0.36, 1] }} />}
             <motion.path className="insight-main-line" d={path} fill="none" vectorEffect="non-scaling-stroke" initial={{ pathLength: 0, opacity: .4 }} animate={{ pathLength: 1, opacity: 1 }} transition={{ duration: .68, ease: [0.22, 1, 0.36, 1] }} />
           </motion.svg>
-        </AnimatePresence>
+        </AnimatePresence>}
 
         {activePoint && <span className="insight-guide" style={{ left: `calc(var(--plot-left) + (100% - var(--plot-left) - var(--plot-right)) * ${activePoint.x / 1000})` }} />}
 
-        <div className="insight-point-layer">
-          {normalized.points.map((point, index) => (
+        <div ref={pointLayer} className="insight-point-layer">
+          {geometry.points.map((point, index) => (
             <motion.button
               type="button"
               className={`insight-chart-point ${activeIndex === index ? 'is-active' : ''}`}
               style={{ left: `${point.x / 10}%`, top: `${(point.y / 300) * 100}%` }}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: .18, delay: .28 + index * .035, ease: 'easeOut' }}
-              key={`${period}-point-${index}`}
+              {...(animateGeometry ? {} : {
+                initial: { opacity: 0 },
+                animate: { opacity: 1 },
+                transition: { duration: .18, delay: .28 + index * .035, ease: 'easeOut' },
+              })}
+              key={animateGeometry ? index : `${period}-point-${index}`}
               onFocus={() => setActiveIndex(index)}
               onBlur={() => setActiveIndex(null)}
               onPointerEnter={() => setActiveIndex(index)}
               aria-label={`${data[index].label}, ${valueLabel}: ${formatValue(data[index].value)}`}
             />
           ))}
-          {comparisonLabel && normalized.comparison.map((point, index) => (
+          {comparisonLabel && geometry.comparison.map((point, index) => (
             <motion.span
               className={`insight-comparison-point ${activeIndex === index ? 'is-active' : ''}`}
               style={{ left: `${point.x / 10}%`, top: `${(point.y / 300) * 100}%` }}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: .16, delay: .25 + index * .03, ease: 'easeOut' }}
-              key={`${period}-comparison-${index}`}
+              {...(animateGeometry ? {} : {
+                initial: { opacity: 0 },
+                animate: { opacity: 1 },
+                transition: { duration: .16, delay: .25 + index * .03, ease: 'easeOut' },
+              })}
+              key={animateGeometry ? `comparison-${index}` : `${period}-comparison-${index}`}
             />
           ))}
         </div>
 
         <AnimatePresence>
           {active && activePoint && (
-            <motion.div
-              className={`insight-chart-tooltip ${activePoint.x >= 680 ? 'align-right' : activePoint.x <= 220 ? 'align-left' : ''}`}
-              style={{ left: `calc(var(--plot-left) + (100% - var(--plot-left) - var(--plot-right)) * ${activePoint.x / 1000})`, top: `calc(var(--plot-top) + (100% - var(--plot-top) - var(--plot-bottom)) * ${activePoint.y / 300})` }}
-              initial={{ opacity: 0, y: 4, scale: 0.985 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 3, scale: 0.99 }}
-              transition={{ duration: 0.12 }}
-            >
+            <ChartTooltip point={activePoint}>
               <span>{active.label}</span>
               <div className="insight-tooltip-series is-primary"><i /><b>{valueLabel}</b><strong>{formatValue(active.value)}</strong></div>
               {comparisonLabel && active.comparison !== undefined && (
@@ -353,7 +470,7 @@ export function AreaTrendChart({
               )}
               {active.delta && <small>{active.delta}</small>}
               {active.note && <p>{active.note}</p>}
-            </motion.div>
+            </ChartTooltip>
           )}
         </AnimatePresence>
 
@@ -389,8 +506,16 @@ interface InteractiveBarChartProps {
 }
 
 export function InteractiveBarChart({ title, eyebrow, data, formatValue = formatCompact, tone = 'purple' }: InteractiveBarChartProps) {
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [selection, setSelection] = useState<{ index: number; target: HTMLElement } | null>(null);
+  const active = selection && data[selection.index];
   const max = Math.max(...data.map((item) => item.value), 1);
+
+  useEffect(() => { setSelection(null); }, [data]);
+
+  const selectBar = (index: number, button: HTMLButtonElement) => {
+    setSelection({ index, target: button.querySelector('i') ?? button });
+  };
+
   return (
     <section className={`insight-mini-panel bar-panel tone-${tone}`}>
       <header><div><span>{eyebrow}</span><strong>{title}</strong></div><Activity size={16} /></header>
@@ -400,11 +525,11 @@ export function InteractiveBarChart({ title, eyebrow, data, formatValue = format
           <button
             type="button"
             key={item.label}
-            className={activeIndex === index ? 'is-active' : ''}
-            onPointerEnter={() => setActiveIndex(index)}
-            onPointerLeave={() => setActiveIndex(null)}
-            onFocus={() => setActiveIndex(index)}
-            onBlur={() => setActiveIndex(null)}
+            className={selection?.index === index ? 'is-active' : ''}
+            onPointerEnter={(event) => selectBar(index, event.currentTarget)}
+            onPointerLeave={() => setSelection(null)}
+            onFocus={(event) => selectBar(index, event.currentTarget)}
+            onBlur={() => setSelection(null)}
             aria-label={`${item.label}: ${formatValue(item.value)}`}
           >
             <motion.i
@@ -413,15 +538,15 @@ export function InteractiveBarChart({ title, eyebrow, data, formatValue = format
               transition={{ ...appleSpring, delay: index * 0.025 }}
             />
             <span>{item.label}</span>
-            <AnimatePresence>
-              {activeIndex === index && (
-                <motion.em initial={{ opacity: 0, y: 4, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 3 }} transition={{ duration: .12 }}>
-                  <strong>{formatValue(item.value)}</strong><small>{item.detail ?? item.label}</small>
-                </motion.em>
-              )}
-            </AnimatePresence>
           </button>
         ))}
+        <AnimatePresence>
+          {active && selection && (
+            <ChartTooltip target={selection.target} variant="bar">
+              <strong>{formatValue(active.value)}</strong><small>{active.detail ?? active.label}</small>
+            </ChartTooltip>
+          )}
+        </AnimatePresence>
       </div>
     </section>
   );
@@ -439,6 +564,7 @@ interface DualTrendChartProps {
 
 export function DualTrendChart({ title, eyebrow, data, primaryLabel, comparisonLabel, formatValue = formatCompact, curve = 'linear' }: DualTrendChartProps) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const pointLayer = useRef<HTMLDivElement>(null);
   const normalized = useMemo(() => normalizePoints(data, 4), [data]);
   const primaryPath = useMemo(() => buildPath(normalized.points, curve), [curve, normalized.points]);
   const comparisonPath = useMemo(() => buildPath(normalized.comparison, curve), [curve, normalized.comparison]);
@@ -453,11 +579,7 @@ export function DualTrendChart({ title, eyebrow, data, primaryLabel, comparisonL
       </header>
       <div
         className="insight-dual-stage"
-        onPointerMove={(event) => {
-          const rect = event.currentTarget.getBoundingClientRect();
-          const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left - 42) / Math.max(rect.width - 62, 1)));
-          setActiveIndex(Math.round(ratio * (data.length - 1)));
-        }}
+        onPointerMove={(event) => setActiveIndex(nearestPoint(pointLayer.current, event.clientX, data.length))}
         onPointerLeave={() => setActiveIndex(null)}
       >
         <div className="insight-y-axis compact" aria-hidden="true">{normalized.ticks.map((tick) => <span key={tick}>{formatValue(tick)}</span>)}</div>
@@ -468,7 +590,7 @@ export function DualTrendChart({ title, eyebrow, data, primaryLabel, comparisonL
           <motion.path className="insight-main-line" d={primaryPath} fill="none" vectorEffect="non-scaling-stroke" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: .54, ease: [0.22, 1, 0.36, 1] }} />
         </motion.svg>
         {activePoint && <span className="insight-guide" style={{ left: `calc(var(--plot-left) + (100% - var(--plot-left) - var(--plot-right)) * ${activePoint.x / 1000})` }} />}
-        <div className="insight-point-layer">
+        <div ref={pointLayer} className="insight-point-layer">
           {normalized.points.map((point, index) => (
             <motion.button
               type="button"
@@ -490,18 +612,11 @@ export function DualTrendChart({ title, eyebrow, data, primaryLabel, comparisonL
         </div>
         <AnimatePresence>
           {active && activePoint && (
-            <motion.div
-              className={`insight-chart-tooltip compact ${activePoint.x >= 650 ? 'align-right' : activePoint.x <= 230 ? 'align-left' : ''}`}
-              style={{ left: `calc(var(--plot-left) + (100% - var(--plot-left) - var(--plot-right)) * ${activePoint.x / 1000})`, top: `calc(var(--plot-top) + (100% - var(--plot-top) - var(--plot-bottom)) * ${activePoint.y / 300})` }}
-              initial={{ opacity: 0, y: 4, scale: .98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 3 }}
-              transition={{ duration: .12 }}
-            >
+            <ChartTooltip point={activePoint} variant="compact">
               <span>{active.label}</span>
               <div className="insight-tooltip-series is-primary"><i /><b>{primaryLabel}</b><strong>{formatValue(active.value)}</strong></div>
               <div className="insight-tooltip-series"><i /><b>{comparisonLabel}</b><strong>{formatValue(active.comparison ?? active.value)}</strong></div>
-            </motion.div>
+            </ChartTooltip>
           )}
         </AnimatePresence>
         <div className="insight-x-axis" aria-hidden="true">{data.map((point) => <span key={point.label}>{point.label}</span>)}</div>

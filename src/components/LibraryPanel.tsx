@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Archive,
@@ -11,11 +11,14 @@ import {
   Pin,
   Plus,
   Search,
+  Sparkles,
   Trash2,
+  X,
 } from 'lucide-react';
-import { TOOL_GROUPS } from '../data/toolCatalog';
-import { groupLabel, t } from '../i18n';
-import type { AppLanguage, Conversation, IntelligenceMode, Project } from '../types';
+import { t } from '../i18n';
+import { JUDGE_SAMPLE_IDS } from '../decision/judgeSamples';
+import type { AppLanguage, Conversation, Project } from '../types';
+import './chatHistory.css';
 
 type PanelType = 'library' | 'search' | 'pinned' | null;
 
@@ -25,6 +28,7 @@ type FloatingMenu = {
   targetId: string;
   top: number;
   left: number;
+  focusFirst: boolean;
 };
 
 interface LibraryPanelProps {
@@ -32,6 +36,7 @@ interface LibraryPanelProps {
   language: AppLanguage;
   projects: Project[];
   conversations: Conversation[];
+  judgeChats: Conversation[];
   activeConversationId: string;
   onClose: () => void;
   onNewChat: (projectId?: string) => void;
@@ -41,26 +46,17 @@ interface LibraryPanelProps {
   onRequestRenameConversation: (conversationId: string) => void;
   onRequestRenameProject: (projectId: string) => void;
   onRequestDeleteConversation: (conversationId: string) => void;
-  onRequestClearHistory: () => void;
+  onSaveAsProject?: (conversationId: string) => void;
 }
 
-const MODE_ORDER: IntelligenceMode[] = ['general', 'opportunity', 'development', 'workspace', 'system'];
-
-function relativeTime(iso: string): string {
-  const diff = Date.now() - new Date(iso).getTime();
-  const minutes = Math.max(1, Math.floor(diff / 60_000));
-  if (minutes < 60) return `${minutes}m`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h`;
-  return `${Math.floor(hours / 24)}d`;
-}
+const demoProjectIds = new Set(['project-algorithm-radar', 'project-local-market', 'project-workflow-lab']);
 
 function menuPosition(button: HTMLButtonElement, width: number, height: number) {
   const rect = button.getBoundingClientRect();
-  const safeLeft = Math.max(10, Math.min(rect.right - width, window.innerWidth - width - 10));
+  const left = Math.max(10, Math.min(rect.right - width, window.innerWidth - width - 10));
   const fitsBelow = rect.bottom + 8 + height <= window.innerHeight - 10;
   const top = fitsBelow ? rect.bottom + 8 : Math.max(10, rect.top - height - 8);
-  return { top, left: safeLeft };
+  return { top, left };
 }
 
 export function LibraryPanel({
@@ -68,6 +64,7 @@ export function LibraryPanel({
   language,
   projects,
   conversations,
+  judgeChats,
   activeConversationId,
   onClose,
   onNewChat,
@@ -77,76 +74,74 @@ export function LibraryPanel({
   onRequestRenameConversation,
   onRequestRenameProject,
   onRequestDeleteConversation,
-  onRequestClearHistory,
+  onSaveAsProject,
 }: LibraryPanelProps) {
-  const activeConversation = conversations.find((conversation) => conversation.id === activeConversationId);
   const [query, setQuery] = useState('');
   const [expandedProjectId, setExpandedProjectId] = useState<string | null>(null);
-  const [expandedHistoryMode, setExpandedHistoryMode] = useState<IntelligenceMode | null>(null);
   const [floatingMenu, setFloatingMenu] = useState<FloatingMenu | null>(null);
   const floatingMenuRef = useRef<HTMLDivElement>(null);
+  const floatingTrigger = useRef<HTMLButtonElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
 
-  const visibleConversations = useMemo(
-    () => conversations.filter((conversation) => !conversation.archived),
-    [conversations],
-  );
+  const indonesian = language === 'id';
+  const historyLabel = indonesian ? 'Riwayat chat' : 'Chat history';
+  const closeLabel = indonesian ? 'Tutup panel' : 'Close panel';
+  const clearSearchLabel = indonesian ? 'Kosongkan pencarian' : 'Clear search';
+  const noHistory = indonesian ? 'Percakapanmu akan muncul di sini.' : 'Your conversations will appear here.';
+  const panelLabel = panel === 'pinned' ? t(language, 'pinned') : panel === 'search' ? t(language, 'search') : historyLabel;
+  const normalizedQuery = query.trim().toLocaleLowerCase();
+  const searching = Boolean(normalizedQuery);
 
-  const pinned = useMemo(
-    () => visibleConversations
-      .filter((conversation) => conversation.pinned)
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
-    [visibleConversations],
-  );
+  // A real message makes a thread part of history, even if it began in a demo conversation.
+  const history = useMemo(() => conversations
+    .filter(conversation => !conversation.archived && conversation.messages.some(message => message.role === 'user'))
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [conversations]);
 
-  const recent = useMemo(
-    () => [...visibleConversations].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
-    [visibleConversations],
-  );
+  const pinned = useMemo(() => history.filter(conversation => conversation.pinned), [history]);
+  const sampleIds = new Set(judgeChats.map(chat => chat.id));
+  const unpinnedSamples = judgeChats.filter(chat => !chat.pinned);
+  const recent = history.filter(conversation => !conversation.pinned && !sampleIds.has(conversation.id));
+  const userProjects = projects.filter(project => !demoProjectIds.has(project.id));
 
-  const sortedProjects = useMemo(() => {
-    const projectSignals = (project: Project) => {
-      const projectConversations = project.conversationIds
-        .map((id) => visibleConversations.find((item) => item.id === id))
-        .filter((conversation): conversation is Conversation => Boolean(conversation));
-      return {
-        hasPinned: projectConversations.some((conversation) => conversation.pinned),
-        latest: Math.max(0, ...projectConversations.map((conversation) => new Date(conversation.updatedAt).getTime())),
-      };
-    };
-
-    return [...projects].sort((a, b) => {
-      const signalA = projectSignals(a);
-      const signalB = projectSignals(b);
-      if (signalA.hasPinned !== signalB.hasPinned) return signalA.hasPinned ? -1 : 1;
-      return signalB.latest - signalA.latest;
-    });
-  }, [projects, visibleConversations]);
-
-  const searchResults = useMemo(() => {
-    const normalized = query.trim().toLowerCase();
-    if (!normalized) return recent;
-    return recent.filter((conversation) => {
-      const project = projects.find((item) => item.id === conversation.projectId);
-      const messageText = conversation.messages.slice(-4).map((message) => message.content).join(' ');
-      return `${conversation.title} ${project?.name ?? ''} ${messageText}`.toLowerCase().includes(normalized);
-    });
-  }, [query, recent, projects]);
+  const results = useMemo(() => {
+    const source = panel === 'pinned' ? pinned : history;
+    if (!normalizedQuery) return source;
+    const projectNames = new Map(projects.map(project => [project.id, project.name]));
+    const matches = (text: string) => text.toLocaleLowerCase().includes(normalizedQuery);
+    return source.filter(conversation =>
+      matches(conversation.title) ||
+      (conversation.projectId && matches(projectNames.get(conversation.projectId) ?? '')) ||
+      conversation.messages.some(message => matches(message.content)),
+    );
+  }, [history, normalizedQuery, panel, pinned, projects]);
 
   useEffect(() => {
-    if (!panel) return;
-    setExpandedProjectId(null);
-    setExpandedHistoryMode(null);
     setFloatingMenu(null);
+    setExpandedProjectId(null);
+    setQuery('');
   }, [panel]);
+
+  useLayoutEffect(() => {
+    if (panel === 'search') searchInput.current?.focus({ preventScroll: true });
+  }, [panel]);
+
+  useLayoutEffect(() => {
+    if (floatingMenu?.focusFirst) {
+      floatingMenuRef.current?.querySelector('button')?.focus({ preventScroll: true });
+    }
+  }, [floatingMenu]);
 
   useEffect(() => {
     if (!floatingMenu) return;
 
     const closeOnOutside = (event: PointerEvent) => {
-      if (!floatingMenuRef.current?.contains(event.target as Node)) setFloatingMenu(null);
+      const target = event.target as Node;
+      if (!floatingMenuRef.current?.contains(target) && !floatingTrigger.current?.contains(target)) setFloatingMenu(null);
     };
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setFloatingMenu(null);
+      if (event.key !== 'Escape') return;
+      setFloatingMenu(null);
+      floatingTrigger.current?.focus({ preventScroll: true });
     };
     const closeOnViewportChange = () => setFloatingMenu(null);
 
@@ -162,270 +157,229 @@ export function LibraryPanel({
     };
   }, [floatingMenu]);
 
-  const toggleProject = (projectId: string) => {
-    setExpandedProjectId((current) => current === projectId ? null : projectId);
-  };
-
-  const toggleHistoryMode = (mode: IntelligenceMode) => {
-    setExpandedHistoryMode((current) => current === mode ? null : mode);
-  };
-
-  const closeMenu = () => setFloatingMenu(null);
-
-  const openConversationMenu = (
-    event: React.MouseEvent<HTMLButtonElement>,
-    conversationId: string,
+  const toggleMenu = (
+    event: MouseEvent<HTMLButtonElement>,
+    kind: FloatingMenu['kind'],
+    targetId: string,
     instanceKey: string,
+    height: number,
   ) => {
-    event.stopPropagation();
-    const sameMenu = floatingMenu?.kind === 'conversation' && floatingMenu.instanceKey === instanceKey;
-    if (sameMenu) {
-      closeMenu();
+    if (floatingMenu?.instanceKey === instanceKey) {
+      setFloatingMenu(null);
       return;
     }
-    const position = menuPosition(event.currentTarget, 178, 176);
-    setFloatingMenu({ kind: 'conversation', targetId: conversationId, instanceKey, ...position });
+    floatingTrigger.current = event.currentTarget;
+    setFloatingMenu({
+      kind, targetId, instanceKey, focusFirst: event.detail === 0,
+      ...menuPosition(event.currentTarget, kind === 'project' ? 188 : 178, height),
+    });
   };
 
-  const openProjectMenu = (
-    event: React.MouseEvent<HTMLButtonElement>,
-    projectId: string,
-    instanceKey: string,
-  ) => {
-    event.stopPropagation();
-    const sameMenu = floatingMenu?.kind === 'project' && floatingMenu.instanceKey === instanceKey;
-    if (sameMenu) {
-      closeMenu();
-      return;
-    }
-    const position = menuPosition(event.currentTarget, 188, 104);
-    setFloatingMenu({ kind: 'project', targetId: projectId, instanceKey, ...position });
-  };
+  const openOptionsLabel = (title: string) => indonesian ? `Opsi untuk ${title}` : `More options for ${title}`;
 
-  const renderConversation = (conversation: Conversation, instanceKey: string) => {
+  const renderConversation = (conversation: Conversation, prefix: string) => {
     const active = conversation.id === activeConversationId;
-    const menuOpen = floatingMenu?.kind === 'conversation' && floatingMenu.instanceKey === instanceKey;
+    const instanceKey = `${prefix}-${conversation.id}`;
+    const menuOpen = floatingMenu?.instanceKey === instanceKey;
 
     return (
-      <div className={`conversation-item ${active ? 'is-active' : ''}`} key={instanceKey}>
+      <div className={`conversation-item ${active ? 'is-active' : ''}`} key={instanceKey} role="listitem">
         <button
           className="conversation-row"
+          title={conversation.title}
+          aria-current={active ? 'true' : undefined}
           onClick={() => {
+            setFloatingMenu(null);
             onSelectConversation(conversation.id);
-            closeMenu();
           }}
         >
+          {prefix === 'judge' && <span className="history-sample-number" aria-hidden="true">{JUDGE_SAMPLE_IDS.findIndex(id => id === conversation.id) + 1}</span>}
           <span className="conversation-row-title">{conversation.title}</span>
-          {conversation.pinned && <Pin className="conversation-pin-indicator" size={13} fill="currentColor" />}
-          {(conversation.unreadCount ?? 0) > 0 && (
-            <span className="conversation-unread">{conversation.unreadCount}</span>
-          )}
-          <span className="conversation-row-meta">{relativeTime(conversation.updatedAt)}</span>
         </button>
 
         <button
           className={`conversation-more ${menuOpen ? 'is-open' : ''}`}
-          aria-label={`More options for ${conversation.title}`}
-          onClick={(event) => openConversationMenu(event, conversation.id, instanceKey)}
+          aria-label={openOptionsLabel(conversation.title)}
+          aria-expanded={menuOpen}
+          aria-controls={menuOpen ? 'library-item-actions' : undefined}
+          onClick={event => toggleMenu(event, 'conversation', conversation.id, instanceKey, onSaveAsProject && !conversation.projectId ? 206 : 168)}
         >
-          <MoreHorizontal size={15} />
+          <MoreHorizontal size={16} aria-hidden="true" />
         </button>
       </div>
     );
   };
 
-  const renderHistoryGroups = (items: Conversation[], prefix: string) => (
-    <div className="history-base-list">
-      {MODE_ORDER.map((mode) => {
-        const group = TOOL_GROUPS.find((item) => item.id === mode)!;
-        const GroupIcon = group.icon;
-        const modeItems = items.filter((conversation) => conversation.mode === mode);
-        if (!modeItems.length) return null;
-
-        const expanded = Boolean(query.trim()) || expandedHistoryMode === mode;
-        const unread = modeItems.reduce((sum, conversation) => sum + (conversation.unreadCount ?? 0), 0);
-
-        return (
-          <section className="history-base-group" key={`${prefix}-${mode}`}>
-            <button className="history-base-head" onClick={() => toggleHistoryMode(mode)}>
-              <span className="history-base-icon" style={{ '--history-accent': group.accent } as CSSProperties}>
-                <GroupIcon size={15} />
-              </span>
-              <span className="history-base-copy">
-                <strong>{groupLabel(mode, language)}</strong>
-                <small>{modeItems.length} {language === 'id' ? 'chat lokal' : 'local chats'}</small>
-              </span>
-              {unread > 0 && <span className="history-base-unread">{unread}</span>}
-              {expanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-            </button>
-
-            {expanded && (
-              <div className="history-base-conversations">
-                {modeItems.map((conversation) => renderConversation(conversation, `${prefix}-${mode}-${conversation.id}`))}
-              </div>
-            )}
-          </section>
-        );
-      })}
+  const conversationList = (items: Conversation[], prefix: string) => (
+    <div className="conversation-list history-threads" role="list">
+      {items.map(conversation => renderConversation(conversation, prefix))}
     </div>
   );
 
-  const menuPortal = createPortal(
-      floatingMenu ? (
-        <div
-          ref={floatingMenuRef}
-          key={`${floatingMenu.kind}-${floatingMenu.instanceKey}`}
-          className={`library-floating-menu ${floatingMenu.kind === 'project' ? 'is-project-menu' : ''}`}
-          style={{ top: floatingMenu.top, left: floatingMenu.left }}
-        >
-          {floatingMenu.kind === 'conversation' ? (
-            <>
-              <button onClick={() => { onRequestRenameConversation(floatingMenu.targetId); closeMenu(); }}>
-                <PencilLine size={14} /> {t(language, 'rename')}
-              </button>
-              <button onClick={() => { onTogglePinned(floatingMenu.targetId); closeMenu(); }}>
-                <Pin size={14} /> {conversations.find((item) => item.id === floatingMenu.targetId)?.pinned ? t(language, 'unpin') : t(language, 'pin')}
-              </button>
-              <button onClick={() => { onArchiveConversation(floatingMenu.targetId); closeMenu(); }}>
-                <Archive size={14} /> {t(language, 'archive')}
-              </button>
-              <button className="is-danger" onClick={() => { onRequestDeleteConversation(floatingMenu.targetId); closeMenu(); }}>
-                <Trash2 size={14} /> {t(language, 'delete')}
-              </button>
-            </>
-          ) : (
-            <>
-              <button onClick={() => { onRequestRenameProject(floatingMenu.targetId); closeMenu(); }}>
-                <PencilLine size={14} /> {t(language, 'rename')}
-              </button>
-              <button onClick={() => { onNewChat(floatingMenu.targetId); closeMenu(); }}>
-                <Plus size={14} /> {t(language, 'newSubchat')}
-              </button>
-            </>
+  const menuConversation = floatingMenu?.kind === 'conversation'
+    ? conversations.find(conversation => conversation.id === floatingMenu.targetId)
+    : undefined;
+
+  const chooseAction = (action: () => void) => {
+    setFloatingMenu(null);
+    action();
+  };
+
+  const menuPortal = panel && floatingMenu && createPortal(
+    <div
+      id="library-item-actions"
+      key={floatingMenu.instanceKey}
+      ref={floatingMenuRef}
+      className={`library-floating-menu ${floatingMenu.kind === 'project' ? 'is-project-menu' : ''}`}
+      style={{ top: floatingMenu.top, left: floatingMenu.left }}
+    >
+      {floatingMenu.kind === 'conversation' ? (
+        <>
+          <button onClick={() => chooseAction(() => onRequestRenameConversation(floatingMenu.targetId))}>
+            <PencilLine size={14} /> {t(language, 'rename')}
+          </button>
+          <button onClick={() => chooseAction(() => onTogglePinned(floatingMenu.targetId))}>
+            <Pin size={14} /> {menuConversation?.pinned ? t(language, 'unpin') : t(language, 'pin')}
+          </button>
+          {onSaveAsProject && menuConversation && !menuConversation.projectId && (
+            <button onClick={() => chooseAction(() => onSaveAsProject(menuConversation.id))}>
+              <Sparkles size={14} /> {t(language, 'saveProject')}
+            </button>
           )}
-        </div>
-      ) : null,
+          <button onClick={() => chooseAction(() => onArchiveConversation(floatingMenu.targetId))}>
+            <Archive size={14} /> {t(language, 'archive')}
+          </button>
+          <button className="is-danger" onClick={() => chooseAction(() => onRequestDeleteConversation(floatingMenu.targetId))}>
+            <Trash2 size={14} /> {t(language, 'delete')}
+          </button>
+        </>
+      ) : (
+        <>
+          <button onClick={() => chooseAction(() => onRequestRenameProject(floatingMenu.targetId))}>
+            <PencilLine size={14} /> {t(language, 'rename')}
+          </button>
+          <button onClick={() => chooseAction(() => onNewChat(floatingMenu.targetId))}>
+            <Plus size={14} /> {t(language, 'newSubchat')}
+          </button>
+        </>
+      )}
+    </div>,
     document.body,
   );
 
   return (
     <aside
-      className={`library-panel ${panel ? 'is-open' : ''}`}
+      id="intos-chat-history"
+      className={`library-panel chat-history-panel ${panel ? 'is-open' : ''}`}
       aria-hidden={!panel}
+      inert={!panel}
+      aria-label={panelLabel}
     >
-      <header className="panel-header">
-        <div>
-          <span className="eyebrow">Intelligence OS</span>
-          <h2>{panel === 'search' ? t(language, 'search') : panel === 'pinned' ? t(language, 'pinned') : t(language, 'workspace')}</h2>
-        </div>
-        <button className="icon-button" onClick={onClose} aria-label="Close panel"><PanelLeftClose size={18} /></button>
+      <header className="panel-header history-header">
+        <h2>{panelLabel}</h2>
+        <button className="icon-button history-close" onClick={onClose} aria-label={closeLabel} data-history-tip={closeLabel}>
+          <PanelLeftClose size={18} aria-hidden="true" />
+        </button>
       </header>
 
-      <button className="new-chat-button" onClick={() => onNewChat()}>
-        <Plus size={17} />
-        {t(language, 'newChat')}
-      </button>
+      <div className="panel-search history-search" role="search">
+        <Search size={16} aria-hidden="true" />
+        <input
+          ref={searchInput}
+          value={query}
+          onChange={event => setQuery(event.target.value)}
+          aria-label={t(language, 'searchConversations')}
+          placeholder={t(language, 'searchConversations')}
+          onKeyDown={event => {
+            if (event.key !== 'Escape') return;
+            if (query) setQuery('');
+            else onClose();
+          }}
+        />
+        {query && <button type="button" aria-label={clearSearchLabel} onClick={() => {
+          setQuery('');
+          searchInput.current?.focus({ preventScroll: true });
+        }}><X size={14} aria-hidden="true" /></button>}
+      </div>
 
-      {(panel === 'search' || panel === 'library') && (
-        <label className="panel-search">
-          <Search size={16} />
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t(language, 'searchConversations')}
-            autoFocus={panel === 'search'}
-          />
-          {query && <button aria-label="Clear search" onClick={() => setQuery('')}>×</button>}
-        </label>
-      )}
-
-      <div className="panel-scroll" onScroll={closeMenu}>
-        {panel === 'library' && !query && (
+      <div className="panel-scroll history-scroll" onScroll={() => setFloatingMenu(null)}>
+        {panel === 'library' && !searching && (
           <>
-            <section className="panel-section project-section">
-              <div className="section-label-row">
-                <span>{t(language, 'projects')}</span>
-                <button aria-label="Create a project chat" onClick={() => onNewChat()}><Plus size={14} /></button>
-              </div>
+            {unpinnedSamples.length > 0 && (
+              <section className="history-section">
+                <h3>{indonesian ? 'Contoh untuk juri' : 'Judge examples'}</h3>
+                {conversationList(unpinnedSamples, 'judge')}
+              </section>
+            )}
+            {pinned.length > 0 && (
+              <section className="history-section">
+                <h3>{t(language, 'pinned')}</h3>
+                {conversationList(pinned, 'pinned')}
+              </section>
+            )}
 
-              <div className="project-list">
-                {sortedProjects.map((project) => {
-                  const expanded = expandedProjectId === project.id;
-                  const instanceKey = `project-${project.id}`;
-                  const projectMenuOpen = floatingMenu?.kind === 'project' && floatingMenu.instanceKey === instanceKey;
-                  const projectConversations = project.conversationIds
-                    .map((id) => visibleConversations.find((conversation) => conversation.id === id))
-                    .filter((conversation): conversation is Conversation => Boolean(conversation))
-                    .sort((a, b) => a.pinned !== b.pinned ? (a.pinned ? -1 : 1) : b.updatedAt.localeCompare(a.updatedAt));
-                  const projectUnread = projectConversations.reduce((sum, conversation) => sum + (conversation.unreadCount ?? 0), 0);
-
-                  return (
-                    <div className={`project-group ${expanded ? 'is-expanded' : ''}`} key={project.id}>
-                      <div className="project-row-wrap">
-                        <button className="project-row" onClick={() => toggleProject(project.id)}>
-                          <span className="project-icon" style={{ '--project-accent': project.accent } as CSSProperties}><Folder size={15} /></span>
-                          <span className="project-name">{project.name}</span>
-                          {projectUnread > 0 ? <span className="project-unread">{projectUnread}</span> : <span className="project-count">{projectConversations.length}</span>}
-                          {expanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-                        </button>
-                        <button
-                          className={`project-more ${projectMenuOpen ? 'is-open' : ''}`}
-                          onClick={(event) => openProjectMenu(event, project.id, instanceKey)}
-                          aria-label={`More options for ${project.name}`}
-                        >
-                          <MoreHorizontal size={15} />
-                        </button>
-                      </div>
-
-                      {expanded && (
-                        <div className="project-conversations">
-                          {projectConversations.map((conversation) => renderConversation(conversation, `project-chat-${project.id}-${conversation.id}`))}
-                          <button className="subchat-button" onClick={() => onNewChat(project.id)}><Plus size={13} /> {t(language, 'newSubchat')}</button>
+            {userProjects.length > 0 && (
+              <section className="history-section">
+                <h3>{t(language, 'projects')}</h3>
+                <div className="history-project-list">
+                  {userProjects.map(project => {
+                    const expanded = expandedProjectId === project.id;
+                    const instanceKey = `project-${project.id}`;
+                    const projectMenuOpen = floatingMenu?.instanceKey === instanceKey;
+                    const projectChats = history.filter(conversation => conversation.projectId === project.id);
+                    return (
+                      <div key={project.id} className="history-project">
+                        <div className={`conversation-item ${expanded ? 'history-project-expanded' : ''}`}>
+                          <button
+                            className="conversation-row"
+                            aria-expanded={expanded}
+                            onClick={() => setExpandedProjectId(expanded ? null : project.id)}
+                          >
+                            <Folder size={16} aria-hidden="true" />
+                            <span className="conversation-row-title">{project.name}</span>
+                            {expanded ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}
+                          </button>
+                          <button
+                            className={`conversation-more ${projectMenuOpen ? 'is-open' : ''}`}
+                            aria-label={openOptionsLabel(project.name)}
+                            aria-expanded={projectMenuOpen}
+                            aria-controls={projectMenuOpen ? 'library-item-actions' : undefined}
+                            onClick={event => toggleMenu(event, 'project', project.id, instanceKey, 92)}
+                          ><MoreHorizontal size={16} aria-hidden="true" /></button>
                         </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
+                        {expanded && (
+                          <div className="history-project-contents">
+                            {conversationList(projectChats, instanceKey)}
+                            <button className="subchat-button" onClick={() => onNewChat(project.id)}>
+                              <Plus size={14} aria-hidden="true" /> {t(language, 'newSubchat')}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
 
-            <section className="panel-section pinned-section">
-              <div className="section-label-row"><span>{t(language, 'pinned')}</span></div>
-              <div className="conversation-list">
-                {pinned.length
-                  ? pinned.map((conversation) => renderConversation(conversation, `pinned-${conversation.id}`))
-                  : <p className="empty-panel-copy">{t(language, 'noPinned')}</p>}
-              </div>
-            </section>
-
-            <section className="panel-section recent-section">
-              <div className="section-label-row">
-                <span>{t(language, 'recent')}</span>
-                <button className="clear-history-button" onClick={onRequestClearHistory}>{t(language, 'clearHistory')}</button>
-              </div>
-              {renderHistoryGroups(recent.slice(0, 18), 'recent')}
-            </section>
+            {(recent.length > 0 || (pinned.length === 0 && !judgeChats.length)) && <section className="history-section">
+              <h3>{t(language, 'recent')}</h3>
+              {recent.length > 0 ? conversationList(recent, 'recent') : <p className="history-empty">{noHistory}</p>}
+            </section>}
           </>
         )}
 
-        {(panel === 'search' || query) && (
-          <section className="panel-section panel-section-results">
-            <div className="section-label-row">
-              <span>{query ? `${searchResults.length} results` : t(language, 'allConversations')}</span>
-              <button className="clear-history-button" onClick={onRequestClearHistory}>{t(language, 'clearHistory')}</button>
-            </div>
-            {searchResults.length
-              ? renderHistoryGroups(searchResults, query ? 'search-result' : 'search-all')
-              : <p className="empty-panel-copy">{t(language, 'noMatch')}</p>}
+        {(panel === 'search' || (panel === 'library' && searching)) && (
+          <section className="history-section" aria-label={searching ? (indonesian ? 'Hasil pencarian' : 'Search results') : t(language, 'allConversations')}>
+            {results.length > 0 ? conversationList(results, 'search') :
+              <p className="history-empty">{searching ? t(language, 'noMatch') : noHistory}</p>}
           </section>
         )}
 
         {panel === 'pinned' && (
-          <section className="panel-section panel-section-results">
-            <div className="section-label-row"><span>{pinned.length} {t(language, 'pinned').toLowerCase()}</span></div>
-            {pinned.length
-              ? renderHistoryGroups(pinned, 'pinned-panel')
-              : <p className="empty-panel-copy">{t(language, 'noPinned')}</p>}
+          <section className="history-section">
+            {results.length > 0 ? conversationList(results, 'pinned-panel') :
+              <p className="history-empty">{t(language, searching ? 'noMatch' : 'noPinned')}</p>}
           </section>
         )}
       </div>

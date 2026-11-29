@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import {
   Compass,
   MessageCircleMore,
@@ -10,43 +11,59 @@ import {
 } from 'lucide-react';
 import { motion } from 'motion/react';
 
+import type { AppLanguage } from '../types';
+
 type PanelType = 'library' | 'search' | 'pinned' | null;
 
 interface IconRailProps {
   activePanel: PanelType;
-  exploreActive: boolean;
+  language: AppLanguage;
   onPanelChange: (panel: PanelType) => void;
   onHome: () => void;
-  onExplore: () => void;
+  onExplore?: () => void;
+  exploreActive?: boolean;
   onNewChat: () => void;
   onProfile: () => void;
   userInitials: string;
+  profileImage?: string;
+  offlineControl?: ReactNode;
 }
-
-const items = [
-  { id: 'library' as const, label: 'Chats and projects', icon: MessageCircleMore },
-  { id: 'search' as const, label: 'Search', icon: Search },
-  { id: 'pinned' as const, label: 'Pinned', icon: Pin },
-];
 
 export function IconRail({
   activePanel,
-  exploreActive,
+  language,
   onPanelChange,
   onHome,
   onExplore,
+  exploreActive,
   onNewChat,
   onProfile,
   userInitials,
+  profileImage,
+  offlineControl,
 }: IconRailProps) {
+  const indonesian = language === 'id';
+  const historyLabel = indonesian ? 'Riwayat chat' : 'Chat history';
+  const searchLabel = indonesian ? 'Cari chat' : 'Search chats';
+  const pinnedLabel = indonesian ? 'Chat disematkan' : 'Pinned chats';
+  const exploreLabel = indonesian ? 'Jelajahi alat' : 'Explore tools';
+  const newChatLabel = indonesian ? 'Chat baru' : 'New chat';
+  const panelToggleLabel = activePanel
+    ? indonesian ? 'Tutup panel riwayat' : 'Close history panel'
+    : indonesian ? 'Buka panel riwayat' : 'Open history panel';
   const NavigationIcon = activePanel ? PanelLeftClose : PanelLeftOpen;
+  const panelItems = [
+    { panel: 'library', label: historyLabel, icon: MessageCircleMore },
+    { panel: 'search', label: searchLabel, icon: Search },
+    { panel: 'pinned', label: pinnedLabel, icon: Pin },
+  ] as const;
 
   return (
-    <aside className="icon-rail" aria-label="Primary navigation">
+    <aside className="icon-rail" aria-label={indonesian ? 'Navigasi utama' : 'Primary navigation'}>
       <div className="rail-top">
         <motion.button
           className="brand-mark"
-          aria-label="Intelligence OS home"
+          aria-label={indonesian ? 'Beranda INTOS' : 'INTOS home'}
           onClick={onHome}
           whileTap={{ scale: 0.88 }}
           whileHover={{ scale: 1.04 }}
@@ -65,58 +82,57 @@ export function IconRail({
           />
         </motion.button>
 
-        <motion.button className="rail-button" aria-label="New chat" data-tooltip="New chat" onClick={onNewChat} whileTap={{ scale: 0.84 }} whileHover={{ scale: 1.07 }}>
+        <motion.button className="rail-button" aria-label={newChatLabel} data-tooltip={newChatLabel} onClick={onNewChat} whileTap={{ scale: 0.84 }} whileHover={{ scale: 1.07 }}>
           <Plus size={20} />
         </motion.button>
 
-        {items.map((item) => {
-          const Icon = item.icon;
-          const active = activePanel === item.id;
-          return (
-            <motion.button
-              key={item.id}
-              className={`rail-button ${active ? 'is-active' : ''}`}
-              aria-label={item.label}
-              data-tooltip={item.label}
-              onClick={() => onPanelChange(active ? null : item.id)}
-              whileTap={{ scale: 0.84 }}
-              whileHover={{ scale: 1.07 }}
-              layout
-            >
-              <Icon size={20} />
-            </motion.button>
-          );
-        })}
-
-        <motion.button
-          className={`rail-button rail-button-muted ${exploreActive ? 'is-active' : ''}`}
-          aria-label="Explore intelligence"
-          data-tooltip="Explore"
-          onClick={onExplore}
-          whileTap={{ scale: 0.84 }}
-          whileHover={{ scale: 1.07 }}
-        >
-          <Compass size={20} />
-        </motion.button>
+        {panelItems.map(({ panel, label, icon: Icon }) => (
+          <motion.button
+            key={panel}
+            className={`rail-button ${activePanel === panel ? 'is-active' : ''}`}
+            aria-label={label}
+            data-tooltip={label}
+            aria-expanded={activePanel === panel}
+            aria-controls="intos-chat-history"
+            onClick={() => onPanelChange(activePanel === panel ? null : panel)}
+            whileTap={{ scale: .84 }}
+          >
+            <Icon size={20} aria-hidden="true" />
+          </motion.button>
+        ))}
+        {onExplore && (
+          <motion.button
+            className={`rail-button ${exploreActive ? 'is-active' : ''}`}
+            aria-label={exploreLabel}
+            data-tooltip={exploreLabel}
+            aria-pressed={exploreActive}
+            onClick={onExplore}
+            whileTap={{ scale: .84 }}
+          >
+            <Compass size={20} aria-hidden="true" />
+          </motion.button>
+        )}
+        {offlineControl}
       </div>
 
       <div className="rail-bottom">
         <motion.button
           className={`rail-button rail-button-muted ${activePanel ? 'is-active' : ''}`}
-          aria-label={activePanel ? 'Close navigation' : 'Open navigation'}
-          data-tooltip={activePanel ? 'Close navigation' : 'Open navigation'}
+          aria-expanded={!!activePanel}
+          aria-controls="intos-chat-history"
+          aria-label={panelToggleLabel}
+          data-tooltip={panelToggleLabel}
           onClick={() => onPanelChange(activePanel ? null : 'library')}
-          whileTap={{ scale: 0.84 }}
-          whileHover={{ scale: 1.07 }}
-          animate={{ rotate: activePanel ? 0 : 0 }}
+          whileTap={{ scale: .84 }}
         >
-          <NavigationIcon size={19} />
+          <NavigationIcon size={20} aria-hidden="true" />
         </motion.button>
-        <motion.button className="avatar-button" onClick={onProfile} aria-label="Open profile" whileTap={{ scale: 0.88 }} whileHover={{ scale: 1.04 }}>
+        <motion.button className="avatar-button" onClick={onProfile} aria-label={indonesian ? 'Buka profil' : 'Open profile'} whileTap={{ scale: 0.88 }} whileHover={{ scale: 1.04 }}>
           <span>{userInitials}</span>
           <img
-            src={`${import.meta.env.BASE_URL}assets/profile/avatar.png`}
-            alt="Profile"
+            key={profileImage}
+            src={profileImage || `${import.meta.env.BASE_URL}assets/profile/avatar.png`}
+            alt=""
             onError={(event) => {
               event.currentTarget.style.display = 'none';
             }}

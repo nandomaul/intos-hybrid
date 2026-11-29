@@ -1,0 +1,363 @@
+.composer-dock.composer-clean {
+  padding-top: 16px;
+  padding-bottom: max(11px, env(safe-area-inset-bottom));
+}
+
+.composer-clean.composer-v4 .composer-shell,
+.composer-clean.composer-v4 .composer-shell:focus-within,
+.composer-clean.composer-v4 .composer-shell.is-thinking {
+  padding: 14px 12px 9px;
+  border: 1px solid rgba(24, 24, 27, .07);
+  background: var(--surface-solid, #fff);
+  box-shadow: 0 10px 32px rgba(23, 23, 25, .09);
+  transform: none;
+  will-change: auto;
+  transition: none;
+  overflow-anchor: none;
+}
+
+.composer-clean.composer-v4 .composer-shell textarea {
+  box-sizing: border-box;
+  min-height: 43px;
+  padding: 4px 9px 10px;
+  font-size: 14px;
+}
+
+.composer-clean .composer-keyboard-tip {
+  margin: 7px 0 0;
+  min-height: 15px;
+  color: var(--text-soft, #60626b);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 15px;
+  text-align: center;
+  user-select: none;
+}
+
+.composer-clean .composer-left-controls,
+.composer-clean .composer-right-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.composer-clean .composer-right-controls {
+  flex: 0 0 auto;
+}
+
+.composer-clean .round-control,
+.composer-clean .send-button-v4 {
+  width: 39px;
+  height: 39px;
+  flex: 0 0 39px;
+  border-radius: 12px;
+}
+
+.composer-clean .round-control {
+  position: relative;
+  margin: 0;
+  background: transparent;
+  color: #202125;
+}
+
+.composer-clean .round-control:hover,
+.composer-clean .round-control.is-active,
+.composer-clean .round-control[aria-expanded='true'] {
+  background: #f0f0f3;
+  color: #171719;
+}
+
+.composer-clean .send-button-v4:not(:disabled) {
+  box-shadow: none;
+}
+
+.composer-clean .base-launcher,
+.composer-clean .view-launcher {
+  width: auto;
+  height: 39px;
+  min-width: 0;
+  max-width: 165px;
+  flex: 0 1 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #202125;
+}
+
+.composer-clean .base-launcher:hover,
+.composer-clean .view-launcher:hover,
+.composer-clean .base-launcher.is-active,
+.composer-clean .view-launcher.is-active {
+  background: #f0f0f3;
+}
+
+.composer-clean .base-launcher-icon,
+.composer-clean .view-launcher-icon {
+  width: auto;
+  height: auto;
+  flex: 0 0 auto;
+  margin: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.composer-clean .view-launcher-icon {
+  display: none;
+}
+
+.composer-clean .launcher-copy strong {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.composer-clean .base-launcher > svg,
+.composer-clean .view-launcher > svg {
+  width: 13px;
+  flex: 0 0 13px;
+}
+
+.composer-clean .round-control[data-composer-tooltip]::after {
+  content: attr(data-composer-tooltip);
+  position: absolute;
+  z-index: 3;
+  right: -12px;
+  bottom: calc(100% + 8px);
+  width: max-content;
+  max-width: 180px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: #202125;
+  color: #fff;
+  font-size: 11px;
+  line-height: 1.35;
+  white-space: normal;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 100ms ease;
+}
+
+@media (hover: hover) {
+  .composer-clean .round-control[data-composer-tooltip]:hover::after {
+    visibility: visible;
+    opacity: 1;
+    transition-delay: 160ms;
+  }
+}
+
+.composer-clean .round-control[data-composer-tooltip]:focus-visible::after {
+  visibility: visible;
+  opacity: 1;
+}
+
+.composer-control-anchor {
+  position: relative;
+  display: grid;
+}
+
+.composer-depth-menu,
+.composer-dictation-status {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: calc(100% + 10px);
+  width: min(210px, calc(100vw - 28px));
+  box-sizing: border-box;
+  border: 1px solid #e9e9ec;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 12px 35px #17171918;
+  color: #202125;
+}
+
+.composer-depth-menu {
+  display: grid;
+  gap: 3px;
+  padding: 5px;
+}
+
+.composer-depth-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  padding: 8px 9px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.composer-depth-menu button > span {
+  display: grid;
+  gap: 3px;
+}
+
+.composer-depth-menu button:hover,
+.composer-depth-menu button[aria-pressed='true'] {
+  background: #f2f2f5;
+}
+
+.composer-depth-menu strong {
+  font-size: 13px;
+}
+
+.composer-depth-menu small {
+  color: #656570;
+  font-size: 11px;
+}
+
+.composer-dictation-status {
+  padding: 10px 11px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.composer-dictation-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.composer-dictation-close {
+  margin: -2px -3px 0 0;
+  padding: 2px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #55565d;
+}
+
+.composer-dictation-close:hover {
+  background: #f0f0f3;
+}
+
+.composer-language-pack {
+  margin-top: 8px;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: #242428;
+  color: #fff;
+  font-size: 11px;
+}
+
+.composer-clean .composer-mic-control.is-listening {
+  background: #fee7e8;
+  color: #962532;
+}
+
+@media (max-width: 1024px) {
+  .composer-clean.composer-v4 .composer-shell {
+    border-radius: 21px !important;
+  }
+}
+
+@media (max-width: 700px) {
+  .composer-dock.composer-clean {
+    padding-top: 10px;
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+
+  .composer-clean.composer-v4 .composer-shell,
+  .composer-clean.composer-v4 .composer-shell:focus-within,
+  .composer-clean.composer-v4 .composer-shell.is-thinking {
+    padding: 11px 9px 7px;
+  }
+
+  .composer-clean .composer-controls-v4 {
+    gap: 4px;
+  }
+
+  .composer-clean .composer-left-controls,
+  .composer-clean .composer-right-controls {
+    gap: 3px;
+  }
+
+  .composer-clean .round-control,
+  .composer-clean .send-button-v4 {
+    width: 36px;
+    height: 36px;
+    flex-basis: 36px;
+  }
+
+  .composer-clean .base-launcher,
+  .composer-clean .view-launcher {
+    height: 36px;
+    padding: 0 5px;
+    gap: 4px;
+  }
+
+  .composer-clean .base-launcher .launcher-copy,
+  .composer-clean .view-launcher .launcher-copy {
+    display: block;
+  }
+
+  .composer-clean .launcher-copy strong {
+    font-size: 11px;
+  }
+}
+
+@media (pointer: coarse) {
+  .composer-clean .composer-keyboard-tip { display: none; }
+
+  .composer-clean.composer-v4 .composer-shell textarea {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 445px) {
+  .composer-clean .base-launcher,
+  .composer-clean .view-launcher {
+    min-width: 32px;
+    padding: 0 3px;
+  }
+
+  .composer-clean .base-launcher > svg,
+  .composer-clean .view-launcher > svg {
+    display: none;
+  }
+
+  .composer-clean .round-control,
+  .composer-clean .send-button-v4 {
+    width: 34px;
+    height: 36px;
+    flex-basis: 34px;
+  }
+
+  .composer-depth-menu {
+    right: -37px;
+  }
+}
+
+@media (max-width: 365px) {
+  .composer-clean .view-launcher {
+    justify-content: center;
+  }
+
+  .composer-clean .view-launcher-icon {
+    display: grid;
+  }
+
+  .composer-clean .view-launcher .launcher-copy {
+    display: none;
+  }
+
+  .composer-depth-menu {
+    right: -72px;
+  }
+}
+
+.composer-clean button:focus-visible {
+  outline: 2px solid #555866;
+  outline-offset: 2px;
+}

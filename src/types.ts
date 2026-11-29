@@ -1,3 +1,5 @@
+import type { DecisionReply, ResponseDepth } from './decision/chatRuntime';
+
 export type IntelligenceMode =
   | 'general'
   | 'opportunity'
@@ -6,6 +8,7 @@ export type IntelligenceMode =
   | 'system';
 
 export type AppLanguage = 'en' | 'id';
+export type AppearanceTheme = 'light' | 'dark' | 'system';
 
 export type ToolId =
   | 'ask-anything'
@@ -53,6 +56,11 @@ export interface ChatMessage {
   role: MessageRole;
   content: string;
   createdAt: string;
+  decision?: DecisionReply;
+  durationMs?: number;
+  sample?: boolean;
+  replyTo?: string;
+  referenceAttachmentId?: string;
   actions?: MessageAction[];
   attachments?: AttachmentItem[];
 }
@@ -114,11 +122,17 @@ export interface AttachmentItem {
 
 export interface UserPreferences {
   name: string;
+  fullName?: string;
+  username?: string;
+  avatarDataUrl?: string;
+  personalContext?: string;
+  appearanceTheme?: AppearanceTheme;
   plan: string;
   memoryEnabled: boolean;
   compactMode: boolean;
   language: AppLanguage;
   testingMode: boolean;
+  responseDepth: ResponseDepth;
 }
 
 export interface IntelligenceState {

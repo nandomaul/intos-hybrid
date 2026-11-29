@@ -1,0 +1,72 @@
+.workspace-tool-body:has(> .workspace-tasks-layout),
+.tool-canvas-body:has(> .workspace-tasks-layout) {
+  container: task-view / inline-size;
+}
+
+.workspace-task-list {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.workspace-task-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 8rem);
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 8px 12px;
+  border-bottom: 1px solid rgba(24, 24, 27, .05);
+}
+
+.workspace-task-row:last-child { border-bottom: 0; }
+
+.workspace-task-row strong {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
+.workspace-task-row small {
+  font-size: 10px;
+  color: #626573;
+}
+
+.workspace-task-row input[type='date'] {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid rgba(24, 24, 27, .13);
+  border-radius: 8px;
+  padding: 5px 6px;
+  background: #fff;
+  color: #383b46;
+  font-size: 12px;
+}
+
+.workspace-task-row input[type='checkbox'] {
+  margin: 0;
+  width: 18px;
+  height: 18px;
+  accent-color: #2b7252;
+  cursor: pointer;
+}
+
+.task-tool-empty {
+  margin: 0;
+  padding: 12px 14px;
+  color: #626573;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+@container task-view (max-width: 740px) {
+  .workspace-tool-layout.workspace-tasks-layout { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); }
+  .workspace-tasks-layout .workspace-memory-card { grid-column: 1 / -1; }
+}
+
+@container task-view (max-width: 560px) {
+  .workspace-tool-layout.workspace-tasks-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@container (max-width: 260px) {
+  .workspace-task-row { grid-template-columns: auto minmax(0, 1fr); }
+  .workspace-task-row input[type='date'] { grid-column: 2; max-width: 8rem; }
+}

@@ -1,0 +1,209 @@
+.chat-viewport {
+  --chat-edge-top: 0px;
+  --chat-edge-depth: 38px;
+  position: relative;
+  height: 100%;
+}
+
+.chat-viewport.has-messages::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: var(--chat-edge-top) 9px auto 0;
+  height: var(--chat-edge-depth);
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(245, 245, 247, .96), rgba(245, 245, 247, .54) 45%, rgba(245, 245, 247, 0));
+}
+
+.chat-viewport .chat-scroll {
+  scroll-padding-top: calc(var(--chat-edge-top) + var(--chat-edge-depth) + 12px);
+}
+
+.chat-viewport .experiment-home {
+  min-height: min(480px, calc(100dvh - 270px));
+  padding: clamp(22px, 5vh, 54px) 0 25px;
+}
+
+.chat-viewport .experiment-home .greeting-media {
+  width: 45px;
+  height: 45px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  margin-bottom: 20px;
+}
+
+.chat-viewport .chat-today {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-height: 32px;
+  margin-top: 8px;
+  padding: 0 3px;
+  border: 0;
+  background: transparent;
+  color: var(--text-soft, #60626b);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.chat-viewport .chat-today:hover {
+  color: var(--text, #171719);
+}
+
+.chat-home-start {
+  width: min(100%, 620px);
+  margin-top: clamp(22px, 5.5vh, 46px);
+  text-align: start;
+}
+
+.chat-viewport .chat-home-start .empty-lead {
+  max-width: none;
+  margin: 0 0 12px;
+  text-align: start;
+  line-height: 1.45;
+}
+
+.chat-viewport .chat-home-start .starter-prompts {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  margin: 0;
+}
+
+.chat-viewport .chat-home-start .starter-prompts button {
+  appearance: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 43px;
+  padding: 8px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--line, #e4e4e8);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text, #171719);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
+  backdrop-filter: none;
+  transition: color 140ms ease, background 140ms ease;
+}
+
+.chat-viewport .chat-home-start .starter-prompts button:last-child {
+  border-bottom: 0;
+}
+
+.chat-viewport .chat-home-start .starter-prompts button:hover {
+  background: var(--surface-subtle, #ededf1);
+  transform: none;
+}
+
+.chat-viewport .chat-home-start .starter-prompts svg {
+  flex: none;
+  margin-inline-end: 2px;
+}
+
+.judge-examples h3 {
+  margin: 0 0 9px;
+  color: var(--text-soft, #60626b);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.chat-viewport .judge-examples .judge-example {
+  justify-content: start;
+  min-height: 58px;
+  text-align: start;
+}
+
+.judge-example-number {
+  display: grid;
+  flex: none;
+  width: 29px;
+  height: 29px;
+  place-items: center;
+  border: 1px solid var(--line, #e4e4e8);
+  border-radius: 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.judge-example-copy {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+}
+
+.judge-example-copy strong { font-weight: 610; }
+.judge-example-copy small { color: var(--text-soft, #60626b); font-size: 12px; }
+
+.experiment-home-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 26px;
+  margin-top: 20px;
+}
+
+.experiment-home-action {
+  min-height: 36px;
+  padding: 5px 1px;
+  border: 0;
+  background: transparent;
+  color: var(--text-soft, #60626b);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  text-underline-offset: 6px;
+}
+
+.experiment-home-action.is-primary {
+  color: var(--text, #171719);
+  text-decoration: underline;
+}
+
+.experiment-home-action:hover {
+  color: var(--text, #171719);
+  text-decoration: underline;
+}
+
+.chat-viewport .chat-today:focus-visible,
+.chat-viewport .chat-home-start button:focus-visible {
+  outline: 2px solid var(--text-soft, #51535a);
+  outline-offset: 2px;
+}
+
+@media (max-width: 1024px) {
+  .chat-viewport {
+    --chat-edge-top: calc(106px + env(safe-area-inset-top));
+    --chat-edge-depth: 24px;
+  }
+}
+
+@media (max-width: 640px), (max-height: 690px) {
+  .chat-viewport .experiment-home {
+    min-height: 0;
+    padding: 20px 0 24px;
+  }
+
+  .chat-home-start {
+    margin-top: 26px;
+  }
+
+  .experiment-home-actions {
+    margin-top: 14px;
+  }
+
+  .chat-viewport .chat-home-start .starter-prompts button {
+    font-size: 14px;
+  }
+}
