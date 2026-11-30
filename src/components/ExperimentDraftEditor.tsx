@@ -1,30 +1,34 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowRight, FlaskConical, LockKeyhole } from 'lucide-react';
 import { startABExperiment } from '../quest/abExperiment';
 import {
-  buildDraftPrompt,
   decisionRule,
   draftLimits,
-  draftResponseSchema,
   emptyDraftInput,
   inputError,
   isFictionalInput,
   hasPricingExample,
   makeManualReview,
   makeSampleReview,
-  parseDraftResponse,
   pricingSampleInput,
   saveABDraft,
   type DraftInput,
   type DraftReview,
 } from '../quest/draft';
+import { generateExperimentDraft, type DraftGeneration } from '../quest/generateDraft';
 import type { ChatExperimentEntry } from '../decision/experimentSeed';
 import type { AppLanguage } from '../types';
 import { isDemoSession } from '../decision/workspaceStorage';
 import type { ExperimentPlan, QuestItem, QuestLabState } from '../quest/types';
 import './experimentDraft.css';
 
-export type ExperimentEntry = 'blank' | 'sample' | { draftId: string } | ChatExperimentEntry;
+interface GeneratedExperimentEntry {
+  entryId: string;
+  input: DraftInput;
+  generation: Promise<DraftGeneration>;
+}
+
+export type ExperimentEntry = 'blank' | 'sample' | { draftId: string } | ChatExperimentEntry | GeneratedExperimentEntry;
 
 interface ExperimentDraftEditorProps {
   quest: QuestItem | undefined;
@@ -61,23 +65,43 @@ export function ExperimentDraftEditor({ quest, drafts, entry, initialInput, work
   const showFailure = (failure: unknown, fallback: string) => setError(failure instanceof Error && failure.constructor === Error
     ? errorInLanguage(failure.message, fallback) : fallback);
   const chatInput = typeof entry === 'object' && 'fromChat' in entry ? entry.input : undefined;
+  const generatedEntry = typeof entry === 'object' && 'generation' in entry ? entry : undefined;
   const initialDraft = typeof entry === 'object' && 'draftId' in entry ? drafts.find((draft) => draft.id === entry.draftId) : undefined;
   const [fromChat, setFromChat] = useState(Boolean(chatInput));
   const [input, setInput] = useState(() => initialDraft
     ? inputForPlan(initialDraft)
-    : chatInput ?? initialInput ?? (entry === 'sample' ? pricingSampleInput(language) : emptyDraftInput));
+    : chatInput ?? generatedEntry?.input ?? initialInput ?? (entry === 'sample' ? pricingSampleInput(language) : emptyDraftInput));
   const [saved, setSaved] = useState(initialDraft);
   const [review, setReview] = useState<DraftReview | null>(() =>
     initialDraft?.abTest ? makeManualReview(inputForPlan(initialDraft), initialDraft) : null);
   const [reviewOpen, setReviewOpen] = useState(Boolean(initialDraft?.abTest));
   const [allowCloud, setAllowCloud] = useState(false);
-  const [busy, setBusy] = useState<'generate' | 'save' | 'start' | null>(null);
+  const [generation, setGeneration] = useState(generatedEntry?.generation);
+  const [pendingAction, setPendingAction] = useState<'save' | 'start' | null>(null);
+  const busy = generation ? 'generate' : pendingAction;
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const questId = saved?.questId ?? workspaceId ?? (fromChat ? 'decision-chat' : quest?.id);
   const isSample = isFictionalInput(input);
   const canStart = Boolean(saved?.abTest && !dirty);
+
+  useEffect(() => {
+    if (!generation) return;
+    let active = true;
+    void generation.then((result) => {
+      if (!active) return;
+      if ('review' in result) {
+        setReview(result.review);
+        setDirty(true);
+        setReviewOpen(true);
+      } else {
+        setError(result.error);
+      }
+      setGeneration(undefined);
+    });
+    return () => { active = false; };
+  }, [generation]);
 
   const openInput = (next: DraftInput, draft?: ExperimentPlan) => {
     setInput(next);
@@ -112,7 +136,7 @@ export function ExperimentDraftEditor({ quest, drafts, entry, initialInput, work
     setNotice('');
   };
 
-  const generate = async (event: FormEvent<HTMLFormElement>) => {
+  const generate = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy || isDemoSession) return;
     const validation = inputError(input);
@@ -120,36 +144,8 @@ export function ExperimentDraftEditor({ quest, drafts, entry, initialInput, work
     setNotice('');
     if (validation) return;
 
-    const processing = allowCloud ? 'allow-cloud-fallback' : 'private';
     setAllowCloud(false);
-    setBusy('generate');
-    try {
-      const { experimentRuntime, hasFirebaseConfig, canUseCloudFallback } = await import('../firebase/experimentRuntime');
-      if (!hasFirebaseConfig) {
-        setError(copy('Firebase is unavailable. Use a manual draft or the included example.', 'Firebase belum terhubung. Kamu bisa lanjut dengan draf manual atau contoh.'));
-        return;
-      }
-      if (allowCloud && !canUseCloudFallback) {
-        setError(copy('Cloud access requires App Check on this domain. Write a manual draft or process it on your device.', 'Akses cloud memerlukan App Check untuk domain ini. Pilih proses di perangkat atau tulis draf manual.'));
-        return;
-      }
-      let result;
-      try {
-        result = await experimentRuntime.generate(buildDraftPrompt(input, language), processing, draftResponseSchema);
-      } catch {
-        setError(allowCloud
-          ? copy('The draft could not be generated. Check the connection and App Check before allowing cloud access again.', 'Draf belum terbentuk. Cek koneksi dan App Check, lalu izinkan cloud lagi jika ingin mencoba.')
-          : copy('On-device AI is unavailable in this tab. Open Chrome with its local model ready, or write a manual draft.', 'AI perangkat belum siap pada tab ini. Buka di Chrome dengan model lokal siap, atau tulis draf manual.'));
-        return;
-      }
-      setReview(parseDraftResponse(result.text, input, result.source));
-      setDirty(true);
-      setReviewOpen(true);
-    } catch {
-      setError(copy('AI did not return a valid draft. Try again or write it manually.', 'AI belum menghasilkan draf yang valid. Coba lagi atau tulis manual.'));
-    } finally {
-      setBusy(null);
-    }
+    setGeneration(generateExperimentDraft(input, language, allowCloud));
   };
 
   const writeManually = (useSample = false) => {
@@ -166,7 +162,7 @@ export function ExperimentDraftEditor({ quest, drafts, entry, initialInput, work
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy || !review || !questId) return;
-    setBusy('save');
+    setPendingAction('save');
     setError('');
     setNotice('');
     try {
@@ -178,13 +174,13 @@ export function ExperimentDraftEditor({ quest, drafts, entry, initialInput, work
     } catch (failure) {
       showFailure(failure, copy('Could not save the draft. Check browser storage and try again.', 'Draf belum tersimpan. Periksa penyimpanan peramban, lalu coba lagi.'));
     } finally {
-      setBusy(null);
+      setPendingAction(null);
     }
   };
 
   const start = async () => {
     if (busy || dirty || !saved?.abTest) return;
-    setBusy('start');
+    setPendingAction('start');
     setError('');
     try {
       const next = await startABExperiment(saved);
@@ -192,7 +188,7 @@ export function ExperimentDraftEditor({ quest, drafts, entry, initialInput, work
     } catch (failure) {
       showFailure(failure, copy('Could not start the experiment on this device.', 'Eksperimen belum bisa dimulai di perangkat ini.'));
     } finally {
-      setBusy(null);
+      setPendingAction(null);
     }
   };
 
@@ -290,7 +286,7 @@ export function ExperimentDraftEditor({ quest, drafts, entry, initialInput, work
             : copy('The rule is locked when the experiment starts.', 'Aturan terkunci saat eksperimen dimulai.')}</p>}
         </form>
       ) : (
-        <form className="experiment-form" onSubmit={(event) => void generate(event)}>
+        <form className="experiment-form" onSubmit={generate}>
           <fieldset className="experiment-fields" disabled={busy !== null}>
             <label>{copy('What decision do you want to make?', 'Keputusan apa yang ingin kamu ambil?')}
               <input required maxLength={draftLimits.question} value={input.question}

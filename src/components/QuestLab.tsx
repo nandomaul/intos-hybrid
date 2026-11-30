@@ -175,7 +175,7 @@ export function QuestLab({ activeTab: controlledTab, onTabChange, experimentEntr
     setOpenedABExperimentId(undefined);
   }
   const editorKey = typeof experimentEntry === 'object'
-    ? ('draftId' in experimentEntry ? experimentEntry.draftId : 'chat-entry-' + experimentEntry.entryId)
+    ? ('draftId' in experimentEntry ? experimentEntry.draftId : 'entry-' + experimentEntry.entryId)
     : experimentEntry;
   const openedABExperiment = openedABExperimentId === undefined && !experimentEntry
     ? state.abExperiments[0]

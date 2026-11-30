@@ -4,22 +4,33 @@ const scope = self.registration.scope;
 const prefix = `intos-shell:${encodeURIComponent(scope)}:`;
 const cacheName = prefix + buildId;
 const shellUrl = new URL('index.html', scope).href;
+const assetPrefix = new URL('assets/', scope).href;
 const staticUrls = new Set(shellFiles.map((path) => new URL(path, scope).href));
 const appRoute = /^(?:(?:general|opportunity|development|workspace|system)(?:\/[a-zA-Z0-9_-]+)*\/?|index\.html)?$/;
+
+async function previousCacheNames() {
+  return (await caches.keys()).filter((name) => name.startsWith(prefix) && name !== cacheName);
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(cacheName);
     // addAll commits this set atomically. Keep the old worker active if any file failed.
-    await cache.addAll([...staticUrls].map((url) => new Request(url, { cache: 'reload' })));
+    try {
+      await cache.addAll([...staticUrls].map((url) => new Request(url, { cache: 'reload' })));
+    } catch (error) {
+      await caches.delete(cacheName);
+      throw error;
+    }
+    await self.skipWaiting();
   })());
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
-    const names = await caches.keys();
-    await Promise.all(names.filter((name) => name.startsWith(prefix) && name !== cacheName)
-      .map((name) => caches.delete(name)));
+    const previous = await previousCacheNames();
+    // A tab may still be running the previous document after this worker activates.
+    await Promise.all(previous.slice(0, -1).map((name) => caches.delete(name)));
     await self.clients.claim();
   })());
 });
@@ -34,6 +45,15 @@ self.addEventListener('message', (event) => {
   if (event.data.type === 'INTOS_PREVIEW_VERSION') event.ports[0]?.postMessage(buildId);
 });
 
+async function previousAssetOrNetwork(request) {
+  const previous = (await previousCacheNames()).at(-1);
+  if (previous) {
+    const asset = await caches.match(request, { cacheName: previous });
+    if (asset) return asset;
+  }
+  return fetch(request);
+}
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET' || !request.url.startsWith(scope)) return;
@@ -44,5 +64,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(caches.match(shellUrl, { cacheName }).then((shell) => shell || fetch(request)));
   } else if (staticUrls.has(url.href) && !request.headers.has('range')) {
     event.respondWith(caches.match(request, { cacheName }).then((asset) => asset || fetch(request)));
+  } else if (url.href.startsWith(assetPrefix) && !request.headers.has('range')) {
+    event.respondWith(previousAssetOrNetwork(request));
   }
 });

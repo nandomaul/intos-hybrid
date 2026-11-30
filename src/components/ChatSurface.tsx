@@ -200,12 +200,22 @@ export function ChatSurface({
                 ) : (
                   <>
                     <p className="empty-lead">{t(language, 'emptyLead')}</p>
-                    {showExperimentActions && <div className="starter-prompts">{starterPrompts.map((prompt, index) => <button type="button" key={prompt} onClick={() => {
-                      if (index === 0 && bogorSampleId) onOpenConversation(bogorSampleId);
-                      else onAction(`prompt:${prompt}`);
-                    }}>
-                      <span>{prompt}</span><ArrowRight size={16} aria-hidden="true" />
-                    </button>)}</div>}
+                    {showExperimentActions && (
+                      <div className="starter-prompts">
+                        {starterPrompts.map((prompt, index) => (
+                          <button type="button" key={prompt} onClick={() => {
+                            if (index === 0 && bogorSampleId) onOpenConversation(bogorSampleId);
+                            else onAction(`prompt:${prompt}`);
+                          }}>
+                            <span>{prompt}</span><ArrowRight size={16} aria-hidden="true" />
+                          </button>
+                        ))}
+                        {!isDemoSession && <button type="button" onClick={() => onAction('generate-experiment-sample')}>
+                          <span>{inIndonesian ? 'Buat draf dengan AI' : 'Generate draft with AI'}</span>
+                          <ArrowRight size={16} aria-hidden="true" />
+                        </button>}
+                      </div>
+                    )}
                   </>
                 )}
                 {showExperimentActions && !judgeChats.length && (

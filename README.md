@@ -4,8 +4,8 @@ INTOS Hybrid helps small teams turn customer notes into an experiment and keep a
 
 ## Try the experiment in Chrome
 
-1. Open [INTOS Hybrid](https://nandomaul.github.io/intos-hybrid/). On a first visit, select **Start workspace**. From chat, select **Try a sample** to open **Experiments → Experiment & Decision** with fictional customer notes.
-2. Select **Use example draft** for an editable sample. For live inference, leave **Process on this device** selected and click **Generate draft with AI**. On a device with the Chrome model ready, verify the draft's **On-device AI** label.
+1. Open [INTOS Hybrid](https://nandomaul.github.io/intos-hybrid/). On a first visit, select **Start workspace**. Select **Generate draft with AI** on Home to open **Experiments → Experiment & Decision** and try on-device drafting with fictional customer notes.
+2. On a device with the Chrome model ready, verify the draft's **On-device AI** label. Use **Try a sample** on Home to edit the inputs first, or select **Use example draft** for an editable example.
 3. Review the hypothesis, evidence quote, and variants. Keep the sample rule of **2 percentage points** and **200 observations per variant**. Select **Save draft**, then **Start experiment** to lock the rule.
 4. In **Results and decision**, select **Use sample results** and **Save results**. A has 12 qualified inquiries out of 200 visits (6%). B has 18 out of 200 (9%). The **+3 percentage point** lift shows **Threshold met**. The panel labels these counts **Fictional results**.
 5. Choose **Use B**, **Keep A**, or **Keep testing**. Enter a reason and select **Save decision**. **Memory** opens with the saved decision and **Decision evidence**. Refresh in the same browser and origin to check that the record persists.
@@ -42,20 +42,20 @@ On-device inference depends on a compatible [Chrome and local model installation
 
 ## Deploy on GitHub Pages
 
-1. Use a dedicated repository for the competition edition. In **Settings → Pages → Build and deployment**, select **GitHub Actions** as the source. Use the deployment hostname when configuring App Check. [GitHub Pages setup](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
-2. Choose a score-based website key for the hosting hostname, such as `nandomaul.github.io`. In **Firebase Console → App Check → Apps**, register the web app with **Fraud Defense (reCAPTCHA Enterprise)** using the public **Key ID**. Verify hosted requests under **App Check → APIs → Firebase AI Logic** before enabling enforcement. [Firebase App Check setup](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider)
-3. In **Settings → Secrets and variables → Actions → Variables**, add the following dedicated contest client configuration. The values are included in the browser build. Keep the reCAPTCHA secret key, service-account credentials, and debug tokens out of the repository and build.
+1. Choose a score-based website key for the hosting hostname, such as `nandomaul.github.io`. In **Firebase Console → App Check → Apps**, register the web app with **Fraud Defense (reCAPTCHA Enterprise)** using the public **Key ID**. Verify hosted requests under **App Check → APIs → Firebase AI Logic**. [Firebase App Check setup](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider)
+2. Put the following contest client configuration in `.env.local` on the build machine. The values are included in the browser build. Keep the reCAPTCHA secret key, service-account credentials, and debug tokens out of the repository and build.
 
-   | Repository variable | Value |
+   | Build variable | Value |
    | --- | --- |
    | `VITE_FIREBASE_API_KEY` | Restricted Firebase Web App `apiKey` for the contest project |
    | `VITE_FIREBASE_PROJECT_ID` | Firebase Web App `projectId` |
    | `VITE_FIREBASE_APP_ID` | Firebase Web App `appId` |
    | `VITE_FIREBASE_APPCHECK_SITE_KEY` | Public Key ID of the same Fraud Defense website key registered in App Check |
 
-4. In **Actions**, run **Deploy INTOS Hybrid to GitHub Pages**. Use the workflow's Pages URL and complete the clean-browser smoke tests in [the submission checklist](SUBMISSION.md). The workflow sets Vite's base path from Pages. For a manual subpath build, supply `INTOS_HYBRID_BASE_PATH=/your-repo/`.
+3. Run `INTOS_HYBRID_BASE_PATH=/intos-hybrid/ npm run deploy:full` from a checkout with an authenticated `origin`. This publishes the compiled site to `gh-pages`.
+4. In **Settings → Pages → Build and deployment**, choose **Deploy from a branch → gh-pages → /(root)** and save. Use the Pages URL and complete the smoke tests in [the submission checklist](SUBMISSION.md). [GitHub Pages setup](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
-If an existing browser profile shows the old **Base** and **View** menus after a successful deployment, close its INTOS tabs and reopen the Pages URL. A fresh Chrome profile loads the published build directly.
+The new offline worker activates after it finishes caching the new build. If an existing tab shows the old logo on the first visit after deployment, reload after the update downloads. [Direct link to the published app](https://nandomaul.github.io/intos-hybrid/404.html)
 
 ## Existing INTOS 2.6 features
 

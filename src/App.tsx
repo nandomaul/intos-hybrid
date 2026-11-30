@@ -32,6 +32,8 @@ import { groupLabel, t, toolLabel } from './i18n';
 import { appleSpring, popSpring } from './motion';
 import { buildAppPath, parseAppPath, type QuestRouteTab } from './routing';
 import { useIntelligenceStore } from './hooks/useIntelligenceStore';
+import { pricingSampleInput } from './quest/draft';
+import { generateExperimentDraft } from './quest/generateDraft';
 import { saveSelectedQuestDraft } from './quest/service';
 import { answerDecision, type DecisionReply, type ResponseDepth } from './decision/chatRuntime';
 import { replyLanguages, isReplyLanguage, type ReplyLanguage } from './decision/replyLanguage';
@@ -545,6 +547,17 @@ function App() {
     if (actionId === 'save-quest-draft') { void saveQuestDraft(); return; }
     if (actionId === 'plan-experiment') { openExperiment('blank'); return; }
     if (actionId === 'try-experiment-sample') { openExperiment('sample'); return; }
+    if (actionId === 'generate-experiment-sample' && !isDemoSession) {
+      const input = pricingSampleInput(language);
+      setInlinePanel({ conversationId: activeConversation.id, toolId: 'ask-anything' });
+      showFullView('quest-lab', 'experiment', {
+        entryId: uid('home-draft'),
+        input,
+        generation: generateExperimentDraft(input, language),
+      });
+      closePanelOnMobile();
+      return;
+    }
     if (actionId === 'save-project') { setProjectName(activeConversation.title); setProjectDialogOpen(true); return; }
     if (actionId === 'open-workspace') {
       openWorkspaceTool('projects');

@@ -24,7 +24,7 @@ We built on the existing INTOS 2.6 workspace, which already provided the Home, c
 
 **Testing instructions**
 
-Open [INTOS Hybrid](https://nandomaul.github.io/intos-hybrid/) in desktop Chrome. Select **Start workspace** on a first visit, then **Try a sample**. Choose **Generate draft with AI** with **Process on this device** selected. For a cloud test on a device without Nano ready, select **Allow cloud fallback once** before generating. Select **Use example draft** to run the workflow with a labeled example. The [README walkthrough](README.md#try-the-experiment-in-chrome) covers saving the draft, running the test, and opening the recorded decision in **Memory**.
+Open [INTOS Hybrid](https://nandomaul.github.io/intos-hybrid/) in desktop Chrome. Select **Start workspace** on a first visit, then **Generate draft with AI** on Home. For a cloud test on a device without Nano ready, use **Try a sample** and select **Allow cloud fallback once** before generating. Select **Use example draft** to run the workflow with a labeled example. The [README walkthrough](README.md#try-the-experiment-in-chrome) covers saving the draft, running the test, and opening the recorded decision in **Memory**.
 
 ## 2:45 video checklist
 
@@ -33,7 +33,7 @@ Record a working Web build with English narration or English subtitles. Use fict
 | Time | On screen |
 | --- | --- |
 | 0:00–0:20 | Select **Start workspace**. Introduce the team's price-on-ad question. |
-| 0:20–0:55 | Select **Try a sample** and **Generate draft with AI** in on-device mode. Show the **On-device AI** label and evidence quote. |
+| 0:20–0:55 | Select **Generate draft with AI** on Home. Show the **On-device AI** label and evidence quote. |
 | 0:55–1:20 | Show the **2 pp / 200 visits per variant** rule, then select **Save draft** and **Start experiment**. |
 | 1:20–1:55 | Use the sample results and show **Fictional results**, **6% vs. 9%**, and **Threshold met**. Choose **Use B**, explain the reason, and select **Save decision**. |
 | 1:55–2:15 | In **Memory**, show the recorded rationale and **Decision evidence**. |
@@ -41,9 +41,9 @@ Record a working Web build with English narration or English subtitles. Use fict
 
 ## Check live inference on the Pages URL
 
-Use **Start workspace → Try a sample** on the [hosted app](https://nandomaul.github.io/intos-hybrid/). For the local clip, confirm the installed model in `chrome://on-device-internals` on the Mac. Leave **Allow cloud fallback once** unchecked and generate a draft. Capture the diagnostic version and the draft's **On-device AI** label.
+Use **Start workspace → Generate draft with AI** on the [hosted app](https://nandomaul.github.io/intos-hybrid/). For the local clip, confirm the installed model in `chrome://on-device-internals` on the Mac. Capture the diagnostic version and the draft's **On-device AI** label.
 
-For the cloud clip, open the same sample on a browser without the local model. Select **Allow cloud fallback once**, generate the fictional draft, and verify the **Cloud AI** label. If App Check rejects the request, check the Firebase Web App registration and the reCAPTCHA Enterprise key in the same Google Cloud project. Verify that the key allows `nandomaul.github.io` and is the key set in the Pages workflow's `VITE_FIREBASE_APPCHECK_SITE_KEY` variable. Keep App Check enforced and confirm the new request in **App Check → APIs → Firebase AI Logic**. [Firebase App Check instructions](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider)
+For the cloud clip, open the same sample on a browser without the local model. Select **Allow cloud fallback once**, generate the fictional draft, and verify the **Cloud AI** label. If App Check rejects the request, check the Firebase Web App registration and the reCAPTCHA Enterprise key in the same Google Cloud project. Verify that the key allows `nandomaul.github.io` and matches `VITE_FIREBASE_APPCHECK_SITE_KEY` in the deployed build. Keep App Check enforced and confirm the new request in **App Check → APIs → Firebase AI Logic**. [Firebase App Check instructions](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider)
 
 ## Before submitting
 
@@ -56,6 +56,6 @@ For the cloud clip, open the same sample on a browser without the local model. S
 - [ ] Generate a new hosted draft with cloud consent cleared and verify **On-device AI**. For the offline shot, load the hosted workspace and prepare the browser model first, then disconnect and generate.
 - [ ] Verify hosted **Cloud AI** and a valid App Check request using the same fictional notes. The R7 test browser received App Check 403. Inspect the Web App registration and confirm the score-based reCAPTCHA key allows `nandomaul.github.io`. [Firebase setup](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider)
 - [x] Publish the updated R7 walkthrough. README and SUBMISSION are public in commit `d7e68b6`.
-- [ ] Confirm the latest Pages run reports the final submission patch commit and that the new INTOS symbol appears after reopening the site.
+- [ ] Confirm that Pages serves the `gh-pages` branch and that the new INTOS symbol appears on a device updating from the previous build.
 - [ ] Record and upload a public YouTube demo, up to three minutes, in English or with English subtitles. Use the evidence captured on the target devices.
 - [ ] Submit the [public repo](https://github.com/nandomaul/intos-hybrid), [hosted app](https://nandomaul.github.io/intos-hybrid/), and public video link on Devpost before the cutoff.
