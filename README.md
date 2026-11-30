@@ -4,13 +4,13 @@ INTOS Hybrid helps small teams turn customer notes into an experiment and keep a
 
 ## Try the experiment in Chrome
 
-1. Open INTOS Home and select **Try a Sample**. The example question and customer notes are fictional.
-2. Choose **Use sample draft** for a ready-to-edit example. To test live inference, choose **Generate AI draft**. **Keep on this device** is the default. On a supported Chrome desktop, confirm that a live draft says **On-device**.
-3. Review the hypothesis, the evidence quote, and how A and B differ. For the example, keep a lift of **2 percentage points** and **200 observations per variant**. Select **Save draft**, refresh if you want to check persistence, and reopen it under **Saved drafts**. Select **Start experiment** to lock the rule.
-4. Under **Results & Decision**, select **Use fictional results** and **Save results**. A has 12 qualified inquiries out of 200 visits (6%). B has 18 out of 200 (9%). The difference is **+3 percentage points** and the status reads **Threshold met**. These counts illustrate the decision rule. For your own experiment, enter actual visits and qualified actions.
-5. Choose **Adopt B**, **Keep A**, or **Continue testing**, write why, and select **Record decision**. In Algorithm Quest's **Memory** tab, select **Open decision**. Refresh in the same browser and origin to check that the record persists.
+1. Open [INTOS Hybrid](https://nandomaul.github.io/intos-hybrid/). On a first visit, select **Start workspace**. From chat, select **Try a sample** to open **Experiments → Experiment & Decision** with fictional customer notes.
+2. Select **Use example draft** for an editable sample. For live inference, leave **Process on this device** selected and click **Generate draft with AI**. On a device with the Chrome model ready, verify the draft's **On-device AI** label.
+3. Review the hypothesis, evidence quote, and variants. Keep the sample rule of **2 percentage points** and **200 observations per variant**. Select **Save draft**, then **Start experiment** to lock the rule.
+4. In **Results and decision**, select **Use sample results** and **Save results**. A has 12 qualified inquiries out of 200 visits (6%). B has 18 out of 200 (9%). The **+3 percentage point** lift shows **Threshold met**. The panel labels these counts **Fictional results**.
+5. Choose **Use B**, **Keep A**, or **Keep testing**. Enter a reason and select **Save decision**. **Memory** opens with the saved decision and **Decision evidence**. Refresh in the same browser and origin to check that the record persists.
 
-**Plan an experiment** opens a blank draft. **Write manually** lets you complete the same workflow without an AI request. The existing Quest-based experiment flow remains available under **Quest template**.
+Use **Plan an experiment** to start from your own notes, or **Write manually** to draft before running an experiment. From the composer, **Opportunity → Experiments** opens the same workspace. The workspace's close button returns to the conversation. **Judge demo** opens a temporary workspace for rehearsals. Use the ordinary workspace to test live inference and persistence.
 
 ## Run locally
 
@@ -30,15 +30,15 @@ See [Batch 01](BATCH-01.md) for Firebase Console setup, `.env.local`, localhost 
 npm run build
 ```
 
-The production output is `dist/`, including `404.html` for direct navigation on GitHub Pages. The Firebase runtime probe is a local development page.
+The production output is `dist/`, including `404.html` for direct navigation on GitHub Pages. Build from source with the dependencies from `npm ci` on the target machine. The Firebase runtime probe is a local development page.
 
 ## How hybrid inference works
 
-[The draft editor](src/components/ExperimentDraftEditor.tsx) requests a structured draft through [the Firebase AI Logic runtime](src/firebase/hybrid.ts). The runtime uses the SDK's on-device-only option for **Keep on this device**. If the user selects **Allow cloud fallback**, the question and notes may be sent to Gemini via Firebase AI Logic when the local option is unavailable. The draft displays the source reported by the SDK. The manually written and sample drafts have separate labels.
+[The draft editor](src/components/ExperimentDraftEditor.tsx) requests a structured draft through [the Firebase AI Logic runtime](src/firebase/hybrid.ts). **Process on this device** uses the SDK's on-device-only mode. **Allow cloud fallback once** gives consent for Gemini to receive the question and notes when the attached request needs cloud inference. The draft displays the source reported by the SDK. **Example draft** and **Manual draft** label the other entry points.
 
 Drafts, results, and decisions are saved in the browser. Cloud consent applies to the question and notes used for draft generation. INTOS compares observed rates against the preset threshold and minimum count. The team interprets that comparison when deciding what to do.
 
-On-device inference depends on a compatible [Chrome and local model installation](https://developer.chrome.com/docs/ai/prompt-api). The development probe has returned `ON_DEVICE` and `IN_CLOUD` for separate runs, and Firebase returned an App Check token during local testing. The in-app editor has shown an **On-device** result. Hosted in-app cloud fallback with App Check still needs a clean-browser test.
+On-device inference depends on a compatible [Chrome and local model installation](https://developer.chrome.com/docs/ai/prompt-api). The development probe returned `ON_DEVICE` and `IN_CLOUD` in separate runs, and App Check returned a token during local testing. For hosted evidence, check model readiness in Chrome and run the full draft flow on the Pages URL. The R7 hosted cloud attempt from the test browser received an App Check 403. Confirm site registration, the key's allowed hostname, and the request outcome in Firebase before recording cloud footage.
 
 ## Deploy on GitHub Pages
 
@@ -55,10 +55,12 @@ On-device inference depends on a compatible [Chrome and local model installation
 
 4. In **Actions**, run **Deploy INTOS Hybrid to GitHub Pages**. Use the workflow's Pages URL and complete the clean-browser smoke tests in [the submission checklist](SUBMISSION.md). The workflow sets Vite's base path from Pages. For a manual subpath build, supply `INTOS_HYBRID_BASE_PATH=/your-repo/`.
 
+If an existing browser profile shows the old **Base** and **View** menus after a successful deployment, close its INTOS tabs and reopen the Pages URL. A fresh Chrome profile loads the published build directly.
+
 ## Existing INTOS 2.6 features
 
 The competition edition builds on the original Home, composer, navigation, Quest Lab, experiment records, and local memory. See the [INTOS 2.6 notes](V2.6-OFFLINE-TESTING-STABLE-UI.md), [analytics changes](V2.2-ANALYTICS-POLISH.md), and [Quest integration notes](QUEST-INTEGRATION.md) for the existing features.
 
-The original General chat defaults to an offline test mode with deterministic replies. This mode is separate from the Firebase-powered experiment draft. Labels such as `Demo`, `Estimate`, and `Forecast` identify local prototype data. Leave `VITE_AI_API_URL`, `VITE_QUEST_API_URL`, and `INTOS_HYBRID_QUEST_PROXY_TARGET` unset for the contest demo.
+Chat labels model replies **On-device AI** or **Cloud AI**, built-in replies **Local**, and rehearsed examples **Sample reply**. The Bogor map shows bundled examples of business hypotheses that still need field validation. Leave `VITE_AI_API_URL`, `VITE_QUEST_API_URL`, and `INTOS_HYBRID_QUEST_PROXY_TARGET` unset for the contest demo.
 
-To clear the local demo records on your device, use **Profile → Memory → Reset local prototype data**.
+To clear local records for the ordinary workspace, open **Profile → Settings → Memory** and use the reset controls.

@@ -24,7 +24,7 @@ We built on the existing INTOS 2.6 workspace, which already provided the Home, c
 
 **Testing instructions**
 
-Open the hosted app in desktop Chrome. On Home, select **Try a Sample**. Use **Generate AI draft** with **Keep on this device** on a supported Chrome device. To test the Gemini fallback without a local model, use a clean browser session on a device without Nano, select **Allow cloud fallback**, then generate the draft. Follow the [README walkthrough](README.md#try-the-experiment-in-chrome) to save the draft, start the experiment, and record a decision. Select **Use sample draft** to try the experiment workflow with a labeled fictional draft while using a device without live generation.
+Open [INTOS Hybrid](https://nandomaul.github.io/intos-hybrid/) in desktop Chrome. Select **Start workspace** on a first visit, then **Try a sample**. Choose **Generate draft with AI** with **Process on this device** selected. For a cloud test on a device without Nano ready, select **Allow cloud fallback once** before generating. Select **Use example draft** to run the workflow with a labeled example. The [README walkthrough](README.md#try-the-experiment-in-chrome) covers saving the draft, running the test, and opening the recorded decision in **Memory**.
 
 ## 2:45 video checklist
 
@@ -32,17 +32,23 @@ Record a working Web build with English narration or English subtitles. Use fict
 
 | Time | On screen |
 | --- | --- |
-| 0:00–0:20 | Open Home. Explain the price-on-ad question and who needs to answer it. |
-| 0:20–0:55 | Select **Try a Sample**. Use **Generate AI draft** with **Keep on this device**. Show the live **On-device** source and exact evidence quote. |
-| 0:55–1:20 | Edit a draft field. Show the **2 pp / 200 visits per variant** rule before saving and starting the experiment. |
-| 1:20–1:55 | Load and save the fictional results. Show **6% vs. 9%**, **+3 pp**, and **Threshold met**. Explain the team's choice and record the reason. |
-| 1:55–2:15 | Open **Memory** and refresh. Show the recorded decision with its result and rationale. |
-| 2:15–2:45 | Use a second browser session without Nano, show the opt-in, then show a live cloud-generated draft and its SDK source label. Record this clip after the hosted App Check test passes. |
+| 0:00–0:20 | Select **Start workspace**. Introduce the team's price-on-ad question. |
+| 0:20–0:55 | Select **Try a sample** and **Generate draft with AI** in on-device mode. Show the **On-device AI** label and evidence quote. |
+| 0:55–1:20 | Show the **2 pp / 200 visits per variant** rule, then select **Save draft** and **Start experiment**. |
+| 1:20–1:55 | Use the sample results and show **Fictional results**, **6% vs. 9%**, and **Threshold met**. Choose **Use B**, explain the reason, and select **Save decision**. |
+| 1:55–2:15 | In **Memory**, show the recorded rationale and **Decision evidence**. |
+| 2:15–2:45 | After verifying hosted App Check, show **Allow cloud fallback once** and a live **Cloud AI** draft in a second browser session without Nano ready. |
 
 ## Before submitting
 
-- [ ] Verify the contest's **Gemini Nano 4** requirement on the demo machine. A previous local run reported `ON_DEVICE` and Chrome Internals showed a Nano v3 asset. On a Chrome build with `chrome://flags/#gemma4-for-built-in-ai`, enable it and relaunch to select Chrome's v4 model. While online, generate a draft to trigger any model download. In `chrome://on-device-internals` → **Broker State**, check for `gemma4_component` **Ready** and the `prompt_api_gemma4` use case **Available**. With Wi-Fi off and cloud consent cleared, generate a new draft and capture **On-device** along with Chrome's diagnostic status.
-- [ ] Test the hosted URL on a clean browser with Nano and on a browser without Nano. Run the on-device default, then the consented cloud fallback and check App Check. Earlier loopback probe runs returned `ON_DEVICE`, `IN_CLOUD`, and **App Check OK**. Hosted in-app cloud fallback is a separate pending test.
-- [ ] Test **Save draft → Start experiment → Save results → Record decision → Memory**. Refresh and confirm the rule, results, and rationale survive. Check that the English labels, source labels, and fictional data labels are visible.
-- [ ] Review rights and privacy for bundled assets and visible demo content. Add an approved open-source `LICENSE` detectable in the top-level repository. Check the repository and videos for private data and secrets before publishing.
-- [ ] Provide the public GitHub or GitLab repo URL, working judge access, the hosted URL if available, and the public YouTube URL. Ensure judges can access the project for free through the judging period. Submit and push the final commit before the cutoff.
+- [x] Run typecheck and a production build for the Pages subpath.
+- [x] Verify that Pages serves R7. The deployment workflow completed for commit `3812d8b`.
+- [x] Verify the hosted sample through **Save draft → Start experiment → Save results → Save decision → Memory**. The sample produced **6% vs. 9%**, **Threshold met**, and a decision rationale that persisted on reload.
+- [x] Check the composer, opening Experiments, and returning to chat at a 390 px viewport. The document width stayed at 390 px during this test.
+- [x] Check tracked filenames and common credential patterns. The repository contains the root license and an example environment file.
+- [ ] Confirm Gemini Nano 4 on the recording machine in `chrome://on-device-internals` under **Broker State**. Look for `gemma4_component` and `prompt_api_gemma4` where that Chrome build exposes them. An earlier on-device run identified a v3 asset.
+- [ ] Generate a new hosted draft with cloud consent cleared and verify **On-device AI**. For the offline shot, load the hosted workspace and prepare the browser model first, then disconnect and generate.
+- [ ] Verify hosted **Cloud AI** and a valid App Check request using the same fictional notes. The R7 test browser received App Check 403. Inspect the Web App registration and confirm the score-based reCAPTCHA key allows `nandomaul.github.io`. [Firebase setup](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider)
+- [ ] Publish the current README and submission notes to the public repo.
+- [ ] Record and upload a public YouTube demo, up to three minutes, in English or with English subtitles. Use the evidence captured on the target devices.
+- [ ] Submit the [public repo](https://github.com/nandomaul/intos-hybrid), [hosted app](https://nandomaul.github.io/intos-hybrid/), and public video link on Devpost before the cutoff.
