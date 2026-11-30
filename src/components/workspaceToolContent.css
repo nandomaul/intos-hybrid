@@ -1,0 +1,96 @@
+.workspace-tool-content {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  color: var(--text, #232329);
+  overflow-wrap: anywhere;
+}
+
+.workspace-tool-intro {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.workspace-tool-intro h3 {
+  margin: 0;
+  font-size: clamp(16px, 2.4vw, 21px);
+  line-height: 1.2;
+}
+
+.workspace-tool-content p {
+  margin: 0;
+  color: var(--text-soft, #606068);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.workspace-tool-sample {
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: #eeeef2;
+  color: #55555f;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.workspace-tool-rows,
+.workspace-tool-list,
+.workspace-tool-cards {
+  display: grid;
+  gap: 1px;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+.workspace-tool-rows > div,
+.workspace-tool-list > li,
+.workspace-tool-cards > article {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  padding: 10px 12px;
+  background: #f4f4f6;
+  font-size: 13px;
+}
+
+.workspace-tool-rows dt,
+.workspace-tool-list li > span { font-weight: 650; }
+
+.workspace-tool-rows dd,
+.workspace-tool-list small {
+  margin: 0;
+  color: var(--text-soft, #606068);
+  line-height: 1.45;
+}
+
+.workspace-tool-list > li,
+.workspace-tool-cards > article {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.workspace-tool-cards p { grid-column: 2 / -1; }
+.workspace-tool-steps { margin: 0; padding-left: 20px; font-size: 13px; }
+.workspace-tool-steps li { margin-block: 5px; }
+
+.workspace-tool-action {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  min-height: 40px;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: #25252a;
+  color: white;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.workspace-tool-action:hover { background: #3a3a41; }

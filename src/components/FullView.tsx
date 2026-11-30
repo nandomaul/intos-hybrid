@@ -1,18 +1,23 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ArrowUp, ChevronDown, PanelRightClose, PanelRightOpen, Sparkles } from 'lucide-react';
+import { ArrowUp, ChevronDown, Sparkles, X } from 'lucide-react';
 import { getTool, getToolGroup } from '../data/toolCatalog';
 import { groupLabel, t, toolLabel } from '../i18n';
 import { formatElapsedTime } from '../chatTiming';
-import type { AppLanguage, Conversation, IntelligenceMode, Project, ToolId } from '../types';
+import type { AppLanguage, Conversation, IntelligenceState, Project, ToolId } from '../types';
 import type { AlgorithmTab } from './QuestLab';
 import type { ExperimentEntry } from './ExperimentDraftEditor';
 import { ToolBody } from './AdaptiveCanvas';
+import { MapContextChip } from './MapContextChip';
+import type { MapChatPin } from '../decision/mapChatContext';
 import './workspaceView.css';
 
 interface FullViewProps {
   activeTool: ToolId;
   project?: Project;
+  workspace?: Pick<IntelligenceState, 'projects' | 'conversations'>;
+  onSettings?: () => void;
+  onImproveDecision?: (prompt: string) => void;
   conversation: Conversation;
   language: AppLanguage;
   userName: string;
@@ -20,6 +25,10 @@ interface FullViewProps {
   thinkingSeconds: number;
   offlineControl?: ReactNode;
   opportunityPlan?: ReactNode;
+  mapArea?: string;
+  chatPin?: MapChatPin;
+  onChatPinChange?: (pin: MapChatPin) => void;
+  onRemoveChatPin?: () => void;
   onBack: () => void;
   onToolChange: (toolId: ToolId) => void;
   onSend: (message: string) => void;
@@ -30,22 +39,11 @@ interface FullViewProps {
   onQuestTabChange?: (tab: AlgorithmTab) => void;
 }
 
-const primaryTools: Record<IntelligenceMode, readonly ToolId[]> = {
-  general: ['new-analysis', 'daily-update', 'search-chat'],
-  opportunity: ['opportunity-board', 'quest-lab', 'finance', 'calendar', 'memory'],
-  development: ['agent-lab', 'findings', 'evaluation'],
-  workspace: ['projects', 'tasks', 'decision-room', 'shared-memory'],
-  system: ['data-sources', 'api-ai', 'settings'],
-};
-
-function workspaceLabel(tool: ToolId, language: AppLanguage) {
-  if (tool === 'quest-lab') return language === 'id' ? 'Eksperimen' : 'Experiments';
-  return toolLabel(tool, language);
-}
+const primaryOpportunityTools: readonly ToolId[] = ['opportunity-board', 'quest-lab', 'finance', 'calendar', 'memory'];
 
 export function FullView({
-  activeTool, project, conversation, language, userName, thinking, thinkingSeconds, offlineControl, opportunityPlan,
-  onBack, onToolChange, onSend, onAction, onViewMessage, questTab, experimentEntry, onQuestTabChange,
+  activeTool, project, workspace, onSettings, onImproveDecision, conversation, language, userName, thinking, thinkingSeconds, offlineControl, opportunityPlan, mapArea,
+  chatPin, onChatPinChange, onRemoveChatPin, onBack, onToolChange, onSend, onAction, onViewMessage, questTab, experimentEntry, onQuestTabChange,
 }: FullViewProps) {
   const [message, setMessage] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
@@ -61,21 +59,22 @@ export function FullView({
   const moreButton = useRef<HTMLButtonElement>(null);
   const group = getToolGroup(activeTool);
   const isIndonesian = language === 'id';
-  const tools = primaryTools[group.id];
-  const primary = tools.map(getTool);
-  const extras = group.tools.filter((tool) => !tools.includes(tool.id));
-  const currentLabel = workspaceLabel(activeTool, language);
-  const backLabel = t(language, 'backChat');
+  const primary = group.id === 'opportunity' ? primaryOpportunityTools.map(getTool) : group.tools;
+  const extras = group.tools.filter(tool => !primary.some(item => item.id === tool.id));
+  const currentLabel = toolLabel(activeTool, language);
+  const closeLabel = isIndonesian ? 'Tutup ruang kerja dan kembali ke chat' : 'Close workspace and return to chat';
   const moreLabel = isIndonesian ? 'Lainnya' : 'More';
-  const chatLabel = chatOpen
-    ? (isIndonesian ? 'Minimalkan chat' : 'Minimize chat')
-    : (isIndonesian ? 'Tampilkan chat' : 'Show chat');
-  const ChatIcon = chatOpen ? PanelRightClose : PanelRightOpen;
   const clock = new Intl.DateTimeFormat(isIndonesian ? 'id-ID' : 'en-US', { hour: '2-digit', minute: '2-digit' });
   const lastMessage = conversation.messages.at(-1)?.id;
 
   useLayoutEffect(() => {
-    if ((stage.current?.clientWidth ?? 0) > 900) setChatOpen(true);
+    const element = stage.current;
+    if (!element) return;
+    const sync = () => setChatOpen(element.clientWidth > 900);
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(element);
+    return () => observer.disconnect();
   }, []);
 
   useLayoutEffect(() => {
@@ -141,32 +140,24 @@ export function FullView({
     if (toolId !== activeTool) onToolChange(toolId);
   };
 
-  const backButton = (
-    <button type="button" className="workspace-back" onClick={onBack} aria-label={backLabel} title={backLabel}>
-      <ArrowLeft size={18} aria-hidden="true" />
-    </button>
-  );
-
   return (
     <section className="workspace-view-stage" aria-labelledby={headingId} ref={stage}>
       <header className="workspace-view-header">
         <div className="workspace-view-header-main">
-          {!chatOpen && backButton}
           <span>{groupLabel(group.id, language)}</span>
         </div>
         <div className="workspace-view-actions">
           {offlineControl}
-          <button
-            type="button" className="workspace-chat-toggle" aria-expanded={chatOpen} aria-controls={chatId}
-            aria-label={chatLabel} title={chatLabel} onClick={() => setChatOpen((open) => !open)}
-          ><ChatIcon size={18} /></button>
+          <button type="button" className="workspace-back" aria-label={closeLabel} title={closeLabel} onClick={onBack}>
+            <X size={19} aria-hidden="true" />
+          </button>
         </div>
       </header>
 
       <nav className="workspace-file-tabs" aria-label={groupLabel(group.id, language)}>
         {primary.map(({ id, icon: Icon }) => (
           <button key={id} type="button" aria-current={id === activeTool ? 'page' : undefined} onClick={() => selectTool(id)}>
-            <Icon size={15} /><span>{workspaceLabel(id, language)}</span>
+            <Icon size={15} /><span>{toolLabel(id, language)}</span>
           </button>
         ))}
         {extras.length > 0 && <>
@@ -176,7 +167,7 @@ export function FullView({
           {moreOpen && createPortal(<div id={moreId} className="workspace-more-panel" ref={moreMenu} lang={language} role="group" aria-label={moreLabel}>
             {extras.map(({ id, icon: Icon }) => (
               <button key={id} type="button" aria-current={id === activeTool ? 'page' : undefined} onClick={() => selectTool(id, true)}>
-                <Icon size={15} aria-hidden="true" /><span>{workspaceLabel(id, language)}</span>
+                <Icon size={15} aria-hidden="true" /><span>{toolLabel(id, language)}</span>
               </button>
             ))}
           </div>, document.body)}
@@ -188,14 +179,13 @@ export function FullView({
           <div className="workspace-content-heading"><h1 id={headingId}>{currentLabel}</h1></div>
           <div key={activeTool} className="workspace-tool-body">
             {activeTool === 'opportunity-board' && opportunityPlan}
-            <ToolBody toolId={activeTool} project={project} language={language} questTab={questTab} experimentEntry={experimentEntry} onQuestTabChange={onQuestTabChange} onContinue={onBack} />
+            <ToolBody toolId={activeTool} project={project} language={language} questTab={questTab} experimentEntry={experimentEntry} onQuestTabChange={onQuestTabChange} onContinue={onBack} mapArea={mapArea} mapSessionKey={conversation.id} chatPin={chatPin} onChatPinChange={onChatPinChange} workspace={workspace} onSettings={onSettings} onImproveDecision={onImproveDecision} />
           </div>
         </div>
 
         <div className="workspace-chat-drawer" inert={!chatOpen}>
           <aside className="workspace-mini-chat" id={chatId} aria-labelledby={chatHeadingId}>
             <header className="workspace-mini-header">
-              {chatOpen && backButton}
               <div className="workspace-mini-title">
                 <span>{isIndonesian ? 'Chat ruang kerja' : 'Workspace chat'}</span>
                 <h2 id={chatHeadingId} title={conversation.title}>{conversation.title}</h2>
@@ -246,6 +236,7 @@ export function FullView({
               </div>
             </div>
             <form className="workspace-mini-composer" onSubmit={(event) => { event.preventDefault(); submit(); }}>
+              {chatPin && <MapContextChip pin={chatPin} language={language} onRemove={onRemoveChatPin} />}
               <textarea rows={2} value={message} aria-label={isIndonesian ? 'Tulis pesan' : 'Write a message'} placeholder={`${isIndonesian ? 'Tanya tentang' : 'Ask about'} ${currentLabel.toLowerCase()}…`}
                 onChange={(event) => setMessage(event.target.value)} onKeyDown={(event) => {
                   if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;

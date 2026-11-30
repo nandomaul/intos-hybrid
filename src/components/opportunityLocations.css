@@ -1,0 +1,217 @@
+.opportunity-locations__map .opportunity-map-heading {
+  align-items: center;
+  gap: 8px;
+}
+
+.opportunity-map-heading__title > span {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.opportunity-map-heading__title small,
+.opportunity-map-status {
+  color: #535b65;
+  font-size: 12px;
+}
+
+.opportunity-locations__map .opportunity-map-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.opportunity-locations__map .opportunity-map-actions button,
+.opportunity-map-coordinates > button,
+.opportunity-map-use-pin,
+.opportunity-map-zoom button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 42px;
+  min-height: 42px;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 8px;
+  color: #22242a;
+  background: #eeeff1;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.opportunity-locations__map .opportunity-map-actions button:hover,
+.opportunity-map-coordinates > button:hover,
+.opportunity-map-use-pin:hover,
+.opportunity-map-zoom button:hover {
+  color: #22242a;
+  background: #e0e2e6;
+}
+
+.opportunity-map-actions button:disabled,
+.opportunity-map-zoom button:disabled {
+  opacity: .45;
+  cursor: default;
+}
+
+.opportunity-map-coordinates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 8px;
+  padding: 10px 0 4px;
+}
+
+.opportunity-map-coordinates label {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.opportunity-map-coordinates input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 42px;
+  padding: 5px 8px;
+  border: 1px solid #dcdfe2;
+  border-radius: 8px;
+  color: #22242a;
+  background: white;
+  font: inherit;
+  font-size: 16px;
+}
+
+.opportunity-map-coordinates p,
+.opportunity-map-status {
+  grid-column: 1 / -1;
+  margin: 2px 0;
+}
+
+.opportunity-map-viewport {
+  position: relative;
+  min-width: 0;
+}
+
+.opportunity-map-viewport .bogor-street-map {
+  border-width: 0;
+}
+
+.opportunity-map-zoom {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  gap: 4px;
+}
+
+.opportunity-map-zoom button {
+  background: #fff;
+  box-shadow: 0 1px 4px #14171b24;
+}
+
+.opportunity-map-preview-spacer {
+  min-height: clamp(270px, 50dvh, 500px);
+}
+
+.opportunity-map-dialog {
+  box-sizing: border-box;
+  width: min(1240px, calc(100% - 20px));
+  max-width: none;
+  max-height: calc(100% - 20px);
+  border: 0;
+  border-radius: 18px;
+  padding: clamp(10px, 2vw, 20px);
+  color: #1a1b1e;
+  background: #f5f5f7;
+  box-shadow: 0 12px 60px #17192033;
+}
+
+.opportunity-map-dialog::backdrop {
+  background: #17192070;
+}
+
+.opportunity-map-dialog__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+
+.opportunity-map-dialog .opportunity-map-viewport .bogor-street-map,
+.opportunity-map-dialog .opportunity-map-viewport .opportunity-locations__offline {
+  height: clamp(200px, 65dvh, 900px);
+  touch-action: none;
+}
+
+@media (max-width: 560px) {
+  .opportunity-map-coordinates {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .opportunity-map-coordinates > button {
+    justify-self: start;
+    grid-column: 1 / -1;
+  }
+
+  .opportunity-map-dialog .opportunity-map-viewport .bogor-street-map,
+  .opportunity-map-dialog .opportunity-map-viewport .opportunity-locations__offline {
+    height: clamp(180px, 56dvh, 690px);
+  }
+}
+
+.bogor-street-map > svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.map-coordinate-grid {
+  background: #f2f3f3;
+}
+.map-coordinate-grid line {
+  stroke: #d4d9d9;
+}
+.map-coordinate-grid text {
+  font: 10px system-ui, sans-serif;
+  fill: #596773;
+}
+.map-street-atlas text {
+  fill: #49514e;
+  stroke: #fafaf6;
+  stroke-width: 2.4px;
+  paint-order: stroke;
+  stroke-linejoin: round;
+  font: 10px system-ui, sans-serif;
+}
+.map-street-atlas .map-area-label {
+  font-size: 12px;
+  font-weight: 650;
+}
+.map-consent {
+  padding: 12px 14px;
+  background: #f3f4f5;
+  border-radius: 12px;
+  font-size: 13px;
+}
+.map-consent p {
+  margin: 4px 0 8px;
+  color: #505861;
+  line-height: 1.5;
+}
+.map-consent button {
+  min-height: 40px;
+  padding: 6px 12px;
+  margin-right: 6px;
+  border: 0;
+  border-radius: 8px;
+  background: #e8eaec;
+  color: #1e2429;
+  font: inherit;
+  cursor: pointer;
+}
+.map-consent button:first-child {
+  color: #fff;
+  background: #232629;
+}

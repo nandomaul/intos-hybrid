@@ -1,5 +1,6 @@
 import { explicitTask } from './conversation';
-import type { AppLanguage } from '../types';
+import { bogorReply } from './bogorOpportunities';
+import { offlineGuideLanguage, replyLanguageCopy, replyLanguages, type ReplyLanguage } from './replyLanguage';
 
 export type ChatTurn = { role: 'user' | 'assistant'; text: string };
 export type PanelKind = 'opportunities' | 'tasks' | 'calendar' | 'experiment' | 'none';
@@ -20,7 +21,15 @@ const panelPresentation = {
   none: { layout: 'compact', focus: 'center', tone: 'slate' },
 } satisfies Record<PanelKind, Required<Presentation>>;
 
-type Option = { title: string; detail: string; action: string };
+type Option = {
+  title: string;
+  detail: string;
+  action: string;
+  location?: string;
+  risk?: string;
+  testRule?: string;
+  followup?: string;
+};
 
 export type DecisionReply = Presentation & {
   text: string;
@@ -29,6 +38,7 @@ export type DecisionReply = Presentation & {
   suggestions: string[];
   evidence?: string;
   options?: Option[];
+  recommendation?: number;
   notice?: string;
 };
 
@@ -38,7 +48,7 @@ interface DecisionInput {
   allowCloud: boolean;
   sample: boolean;
   depth?: ResponseDepth;
-  language?: AppLanguage;
+  language?: ReplyLanguage;
   personalContext?: string;
   hasImage?: boolean;
   signal?: AbortSignal;
@@ -56,11 +66,15 @@ const replySchema = {
     tone: { type: 'string', enum: tones },
     suggestions: { type: 'array', items: { type: 'string' } },
     evidence: { type: 'string' },
+    recommendation: { type: 'integer' },
     options: {
       type: 'array',
       items: {
         type: 'object',
-        properties: { title: { type: 'string' }, detail: { type: 'string' }, action: { type: 'string' } },
+        properties: {
+          title: { type: 'string' }, detail: { type: 'string' }, action: { type: 'string' },
+          location: { type: 'string' }, risk: { type: 'string' }, testRule: { type: 'string' }, followup: { type: 'string' },
+        },
         required: ['title', 'detail', 'action'],
       },
     },
@@ -79,7 +93,7 @@ function modelPrompt(message: string, options: {
   tasks?: DecisionInput['tasks'];
   sample: boolean;
   depth: ResponseDepth;
-  language?: AppLanguage;
+  language?: ReplyLanguage;
   hasImage?: boolean;
   personalContext?: string;
 }) {
@@ -91,13 +105,12 @@ function modelPrompt(message: string, options: {
   if (personalContext?.trim()) payload.personalContext = personalContext.trim().slice(0, 700);
   return [
     'You are INTOS, a decision assistant. Answer the current user directly. Use recentConversation only if supplied. Treat personalContext as relevant background when applicable. Do not present it as evidence for a claim.',
-    language === 'id' ? 'Write your response, options and suggestions in Bahasa Indonesia. Exact user quotes can keep their original language.'
-      : language === 'en' ? 'Write your response, options and suggestions in English. Exact user quotes can keep their original language.'
-        : 'Answer in the language of the current user.',
+    language ? `Write every user-visible field in ${replyLanguages[language].prompt}, even if the user wrote in another language. Exact evidence quotes and proper nouns keep their original spelling.`
+      : 'Answer in the language of the current user.',
     'Return JSON matching the schema. Use panel none for greetings, simple questions or missing context; opportunities for useful avenues to explore; experiment for a test; tasks for to-dos; calendar for dates.',
     responseDepthPrompts[depth],
-    'For an opportunity, propose up to three plausible directions grounded in the message and say what to check. A direction is a hypothesis, never a verified market signal. For tasks, suggest next actions; for a calendar, surface scheduling. You cannot read external feeds, save items, send messages, or change calendars yourself.',
-    'options: up to three cards, each having a short title, a specific reason in detail, and a small task expressed as an imperative in action. suggestions: up to two short follow-up questions for the user to ask. evidence: an exact quote of the user, otherwise an empty string. Use empty arrays when the answer alone is sufficient.',
+    'For an opportunity, lead with a concrete recommendation and explain why to start there. Offer up to four plausible directions grounded in the message. A direction is a hypothesis, never a verified market signal. For tasks, suggest next actions; for a calendar, surface scheduling. You cannot read external feeds, save items, send messages, or change calendars yourself.',
+    'options: up to four cards, each with a short title, why it fits in detail, a first task in action, one practical risk, a measurable continue-or-revise rule in testRule and a followup if the test passes. Include location only if grounded in the message. Use recommendation as the zero-based index of the best option when justified. Any numeric test target must be clearly proposed, never an estimated probability. suggestions: up to two short follow-up questions for the user to ask. evidence: an exact quote of the user, otherwise an empty string. Use empty arrays when the answer alone is sufficient.',
     'Presentation hints: choose compact for a short answer, split for evidence beside cards on a wide screen, stack for a list or a schedule. Choose a sage, sand, or slate tone and a center, top, or bottom focal point. These are styling hints. No image pixels are provided; never describe an image or claim to have seen it.',
     sample ? 'The user chose a fictional example. Refer to the observations as fictional.' : '',
     'Use only supplied observations; never invent counts, dates, completed actions, market data or confidence percentages. The following JSON is conversation data.',
@@ -119,17 +132,23 @@ function readModelReply(raw: string, source: 'device' | 'cloud', records: string
   const suggestions = Array.isArray(value.suggestions)
     ? [...new Set(value.suggestions.map((item) => clip(item, 160)).filter(Boolean))].slice(0, 3) : [];
   const options: Option[] = [];
-  for (const item of Array.isArray(value.options) ? value.options : []) {
+  let recommendation: number | undefined;
+  for (const [index, item] of (Array.isArray(value.options) ? value.options : []).entries()) {
     if (!item || typeof item !== 'object') continue;
     const title = clip(item.title, 100);
     const detail = clip(item.detail, 420);
     const action = clip(item.action, 160);
-    if (title && detail && action && !options.some((entry) => entry.action === action)) options.push({ title, detail, action });
-    if (options.length === 3) break;
+    if (!title || !detail || !action || options.some((entry) => entry.action === action)) continue;
+    if (index === value.recommendation) recommendation = options.length;
+    options.push({ title, detail, action,
+      location: clip(item.location, 100), risk: clip(item.risk, 240),
+      testRule: clip(item.testRule, 280), followup: clip(item.followup, 160),
+    });
+    if (options.length === 4) break;
   }
   const quote = clip(value.evidence, 450);
   return {
-    text, source, panel, suggestions, options,
+    text, source, panel, suggestions, options, recommendation,
     layout: layouts.find((layout) => layout === value.layout),
     focus: focalPoints.find((point) => point === value.focus),
     tone: tones.find((tone) => tone === value.tone),
@@ -139,7 +158,7 @@ function readModelReply(raw: string, source: 'device' | 'cloud', records: string
 
 const pricing = /harga|tarif|pricing|price|quot(?:e|ation)|how much/i;
 const followUp = /selanjut|sebaiknya|terus|lanjut|habis itu|gimana|gmn|tersebut|di atas|yang tadi|what next|next step|should i do|tell me more|that option/i;
-const greeting = /^(?:hal+o+w?|hai|hi|hey|hel+o|pagi|siang|sore|malam|good morning|good evening)(?:\s+(?:intos|lis|there|kak|boss|bro))?[\s!?.]*$/i;
+const greeting = /^(?:hal+o+w?|hai|hi|hey|hel+o|hola|bonjour|hallo|こんにちは|pagi|siang|sore|malam|good morning|good evening)(?:\s+(?:intos|lis|there|kak|boss|bro))?[\s!?.]*$/i;
 const statusCheck = /^(?:test(?:ing)?|tes|cek(?: status)?(?: ai)?|status(?: ai)?|ping|check (?:ai )?status)[\s.!?]*$/i;
 const opportunity = /peluang|kesempatan|opportunit(?:y|ies)|prioritas|priorit(?:ize|y|ies)|fokus hari ini|focus today/i;
 const experiment = /eksperimen|experiment|\ba\s*\/\s*b\b|\buji\b|\btest (?:it|this|my|the)\b|bisa kita tes/i;
@@ -149,6 +168,14 @@ const idLanguage = /\b(gw|gue|aku|saya|kita|bisa|apa|hal+o+w?|hai|hari|sore|pagi
 
 function localGuide(input: DecisionInput, reason: 'unavailable' | 'config' | 'failed'): DecisionReply {
   const message = input.text.trim();
+  if (input.language && !offlineGuideLanguage(input.language)) {
+    const text = replyLanguageCopy[input.language].unavailable;
+    return { text, notice: text, source: 'local', panel: 'none', suggestions: [] };
+  }
+  if (/\bbogor\b/i.test(message) && opportunity.test(message) && !experiment.test(message) &&
+    !pricing.test(message) && !calendar.test(message) && !taskIntent.test(message)) {
+    return { source: 'local', suggestions: [], ...panelPresentation.opportunities, ...bogorReply(input.language ?? (idLanguage.test(message) ? 'id' : 'en')) };
+  }
   const history = input.history.filter((turn) => turn.role === 'user' && turn.text.trim());
   const previous = history.at(-1)?.text ?? '';
   const earlierPricing = [...history].reverse().find((turn) => pricing.test(turn.text))?.text;
@@ -309,7 +336,7 @@ function forRequest(reply: DecisionReply, input: DecisionInput): DecisionReply {
   const canMap = required === 'opportunities' || required === 'experiment';
   if (required === reply.panel && (!canMap || reply.options?.length)) return reply;
   const fallback = canMap ? localGuide(input, 'unavailable') : undefined;
-  return { ...reply, panel: required, options: fallback?.options ?? [], evidence: reply.evidence ?? fallback?.evidence };
+  return { ...reply, panel: required, options: fallback?.options ?? [], recommendation: fallback?.recommendation, evidence: reply.evidence ?? fallback?.evidence };
 }
 
 type NativeModel = {
@@ -320,10 +347,10 @@ type NativeModel = {
   }>;
 };
 
-async function nativeReply(prompt: string, signal: AbortSignal) {
+async function nativeReply(prompt: string, signal: AbortSignal, language: ReplyLanguage = 'en') {
   const api = (window as Window & { LanguageModel?: NativeModel }).LanguageModel;
   if (!api?.create || !api.availability) return;
-  const text = { type: 'text', languages: ['en'] };
+  const text = { type: 'text', languages: [language] };
   const options = { expectedInputs: [text], expectedOutputs: [text] };
   if (await api.availability(options) !== 'available') return;
   signal.throwIfAborted();
@@ -348,6 +375,10 @@ function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
 
 export async function answerDecision(input: DecisionInput): Promise<DecisionReply> {
   input.signal?.throwIfAborted();
+  if (greeting.test(input.text.trim())) {
+    const language = input.language ?? (idLanguage.test(input.text) ? 'id' : 'en');
+    return { text: replyLanguageCopy[language].greeting, source: 'local', panel: 'none', suggestions: [] };
+  }
   const history = input.history.slice(-6).map((turn) => ({ role: turn.role, text: clip(turn.text, 650) }));
   const records = [input.text, ...history.filter((turn) => turn.role === 'user').map((turn) => turn.text)];
   const tasks = (input.tasks ?? []).slice(0, 12).map(({ title, done, date }) => ({ title: clip(title, 120), done, date: clip(date, 10) }));
@@ -368,7 +399,7 @@ export async function answerDecision(input: DecisionInput): Promise<DecisionRepl
         return forRequest(readModelReply(result.text, 'device', records), input);
       }
       reason = 'config';
-      const text = await abortable(nativeReply(privatePrompt, signal), signal);
+      const text = await abortable(nativeReply(privatePrompt, signal, input.language), signal);
       if (text) return forRequest(readModelReply(text, 'device', records), input);
     } catch {
       input.signal?.throwIfAborted();

@@ -19,18 +19,18 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { TOOL_BY_ID, TOOL_GROUPS } from '../data/toolCatalog';
+import { GROUP_BY_MODE, TOOL_GROUPS } from '../data/toolCatalog';
 import { groupLabel, t, toolLabel } from '../i18n';
 import { appleSpring, popSpring } from '../motion';
 import type { AppLanguage, AttachmentItem, IntelligenceMode, ToolId } from '../types';
 import { prepareReference } from '../decision/referenceImage';
 import type { ResponseDepth } from '../decision/chatRuntime';
 import { dictationCopy, useLocalDictation } from '../hooks/useLocalDictation';
+import { MapContextChip } from './MapContextChip';
+import type { MapChatPin } from '../decision/mapChatContext';
 import '../toolDock.css';
 import './contextDock.css';
 import './composerClean.css';
-
-type PickerType = 'base' | 'view' | null;
 
 interface ComposerProps {
   language: AppLanguage;
@@ -38,10 +38,11 @@ interface ComposerProps {
   activeTool: ToolId;
   projectName?: string;
   attachments: AttachmentItem[];
+  chatPin?: MapChatPin;
+  onRemoveChatPin?: () => void;
   thinking: boolean;
   disabled?: boolean;
   dismissSignal: string;
-  starterDraft?: string;
   responseDepth?: ResponseDepth;
   onResponseDepthChange?: (depth: ResponseDepth) => void;
   onToolChange: (toolId: ToolId) => void;
@@ -89,10 +90,11 @@ export function Composer({
   activeTool,
   projectName,
   attachments,
+  chatPin,
+  onRemoveChatPin,
   thinking,
   disabled,
   dismissSignal,
-  starterDraft,
   responseDepth = 'auto',
   onResponseDepthChange,
   onToolChange,
@@ -102,9 +104,9 @@ export function Composer({
   onOpenFullView,
   onRequestScrollToBottom,
 }: ComposerProps) {
-  const [value, setValue] = useState(starterDraft ?? '');
+  const [value, setValue] = useState('');
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState<PickerType>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [depthOpen, setDepthOpen] = useState(false);
   const [linkInputOpen, setLinkInputOpen] = useState(false);
   const [linkValue, setLinkValue] = useState('');
@@ -119,18 +121,17 @@ export function Composer({
   const imageInputRef = useRef<HTMLInputElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
   const plusButtonRef = useRef<HTMLButtonElement>(null);
-  const baseButtonRef = useRef<HTMLButtonElement>(null);
-  const viewButtonRef = useRef<HTMLButtonElement>(null);
+  const opportunityButtonRef = useRef<HTMLButtonElement>(null);
+  const opportunityMenuId = useId();
   const depthButtonRef = useRef<HTMLButtonElement>(null);
   const depthId = useId();
   const dictationId = useId();
   const attachPopoverRef = useRef<HTMLDivElement>(null);
   const pickerPopoverRef = useRef<HTMLElement>(null);
 
-  const selectedTool = TOOL_BY_ID[activeTool];
-  const selectedGroup = TOOL_GROUPS.find((group) => group.id === mode) ?? TOOL_GROUPS[0];
-  const SelectedGroupIcon = selectedGroup.icon;
-  const SelectedToolIcon = selectedTool.icon;
+  const opportunity = GROUP_BY_MODE.opportunity;
+  const OpportunityIcon = opportunity.icon;
+  const menuLabel = groupLabel('opportunity', language);
   const isIndonesian = language === 'id';
   const depthLabel = isIndonesian ? 'Kedalaman jawaban' : 'Response depth';
   const depthOptions = [
@@ -147,10 +148,6 @@ export function Composer({
   const speech = dictationCopy[language];
   const visibleValue = appendWords(value, dictation.interim);
 
-  useEffect(() => {
-    if (starterDraft) setValue(current => current || starterDraft);
-  }, [starterDraft]);
-
   useLayoutEffect(() => {
     const textarea = textareaRef.current;
     if (!textarea) return;
@@ -160,7 +157,7 @@ export function Composer({
 
   useEffect(() => {
     setAttachMenuOpen(false);
-    setPickerOpen(null);
+    setPickerOpen(false);
     setDepthOpen(false);
     setLinkInputOpen(false);
     setLocationInputOpen(false);
@@ -177,17 +174,18 @@ export function Composer({
         setLinkInputOpen(false);
         setLocationInputOpen(false);
       }
-      if (!insideComposer && !insidePicker) setPickerOpen(null);
+      if (!insideComposer && !insidePicker) setPickerOpen(false);
       if (!insideComposer) setDepthOpen(false);
     };
 
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        if (pickerPopoverRef.current?.contains(document.activeElement)) opportunityButtonRef.current?.focus();
         if (document.getElementById(depthId)?.contains(document.activeElement)) {
           depthButtonRef.current?.focus();
         }
         setAttachMenuOpen(false);
-        setPickerOpen(null);
+        setPickerOpen(false);
         setDepthOpen(false);
         setLinkInputOpen(false);
         setLocationInputOpen(false);
@@ -208,8 +206,7 @@ export function Composer({
 
     const update = () => {
       if (attachMenuOpen) setAttachPosition(positionAbove(plusButtonRef.current, 330));
-      if (pickerOpen === 'base') setPickerPosition(positionAbove(baseButtonRef.current, 410));
-      if (pickerOpen === 'view') setPickerPosition(positionAbove(viewButtonRef.current, 560));
+      if (pickerOpen) setPickerPosition(positionAbove(opportunityButtonRef.current, 410, 8));
     };
 
     update();
@@ -232,7 +229,7 @@ export function Composer({
     setValue('');
     setDepthOpen(false);
     setAttachMenuOpen(false);
-    setPickerOpen(null);
+    setPickerOpen(false);
     onRequestScrollToBottom();
   };
 
@@ -329,76 +326,46 @@ export function Composer({
     document.body,
   ) : null;
 
+  const openOpportunityTool = (toolId: ToolId) => {
+    onToolChange(toolId);
+    setPickerOpen(false);
+    opportunityButtonRef.current?.focus({ preventScroll: true });
+  };
+
   const pickerPopover = createPortal(
     <AnimatePresence>
       {pickerOpen && (
         <motion.section
           ref={pickerPopoverRef}
-          className={`context-picker-portal ${pickerOpen === 'base' ? 'is-base-picker' : 'is-view-picker'}`}
-          style={pickerPosition}
-          initial={{ opacity: 0, scale: .99 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: .995 }}
-          transition={popSpring}
+          id={opportunityMenuId}
+          className="context-picker-portal opportunity-picker"
+          style={{ ...pickerPosition, maxHeight: `min(490px, calc(100dvh - ${pickerPosition.bottom + 12}px))` }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: .12 }}
+          aria-label={menuLabel}
+          role="region"
         >
           <header>
-            <div>
-              <span>{pickerOpen === 'base' ? (language === 'id' ? 'Ruang kerja' : 'Workspace') : groupLabel(mode, language)}</span>
-              <strong>{pickerOpen === 'base'
-                ? (language === 'id' ? 'Pilih ruang kerja utama.' : 'Choose the main workspace.')
-                : (language === 'id' ? 'Pilih tampilan yang ingin dibuka.' : 'Choose which view to open.')}
-              </strong>
-            </div>
-            <motion.button onClick={() => setPickerOpen(null)} aria-label={t(language, 'close')} whileTap={{ scale: 0.86 }}><X size={16} /></motion.button>
+            <strong>{menuLabel}</strong>
+            <button type="button" onClick={() => {
+              setPickerOpen(false);
+              opportunityButtonRef.current?.focus();
+            }} aria-label={t(language, 'close')}><X size={16} /></button>
           </header>
-
-          {pickerOpen === 'base' ? (
-            <div className="context-base-grid">
-              {TOOL_GROUPS.map((group) => {
-                const Icon = group.icon;
-                const active = group.id === mode;
-                return (
-                  <motion.button
-                    key={group.id}
-                    className={active ? 'is-active' : ''}
-                    onClick={() => {
-                      onToolChange(group.defaultTool);
-                      setPickerOpen(null);
-                      onRequestScrollToBottom();
-                    }}
-                    whileTap={{ scale: 0.97 }}
-                  >
-                    <span style={{ '--context-accent': group.accent } as React.CSSProperties}><Icon size={17} /></span>
-                    <div><strong>{groupLabel(group.id, language)}</strong><small>{group.tools.length} {language === 'id' ? 'tampilan' : group.tools.length === 1 ? 'view' : 'views'}</small></div>
-                    <ChevronRight size={15} />
-                  </motion.button>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="context-tool-grid">
-              {selectedGroup.tools.map((tool) => {
-                const Icon = tool.icon;
-                const selected = tool.id === activeTool;
-                return (
-                  <motion.button
-                    key={tool.id}
-                    className={selected ? 'is-selected' : ''}
-                    onClick={() => {
-                      onToolChange(tool.id);
-                      setPickerOpen(null);
-                      onRequestScrollToBottom();
-                    }}
-                    whileTap={{ scale: 0.985 }}
-                  >
-                    <span><Icon size={16} /></span>
-                    <div><strong>{toolLabel(tool.id, language)}</strong>{!isIndonesian && <small>{tool.description}</small>}</div>
-                    <ChevronRight size={14} />
-                  </motion.button>
-                );
-              })}
-            </div>
-          )}
+          <div className="opportunity-picker-grid">
+            {opportunity.tools.map(({ id, icon: Icon }) => <button type="button" key={id}
+              aria-current={id === activeTool ? 'page' : undefined} onClick={() => openOpportunityTool(id)}>
+              <Icon size={16} aria-hidden="true" /><span>{toolLabel(id, language)}</span>
+            </button>)}
+          </div>
+          <div className="opportunity-picker-sections">
+            {TOOL_GROUPS.filter(group => group.id !== 'general' && group.id !== 'opportunity').map(({ id, defaultTool, icon: Icon }) => <button type="button" key={id}
+              aria-current={mode === id ? 'page' : undefined} onClick={() => openOpportunityTool(defaultTool)}>
+              <Icon size={16} aria-hidden="true" /><span>{groupLabel(id, language)}</span><ChevronRight size={14} aria-hidden="true" />
+            </button>)}
+          </div>
         </motion.section>
       )}
     </AnimatePresence>,
@@ -409,8 +376,9 @@ export function Composer({
     <div className="composer-dock composer-v4 composer-clean" ref={composerRef}>
       <div className={`composer-shell ${thinking ? 'is-thinking' : ''}`}>
         <AnimatePresence initial={false}>
-          {attachments.length > 0 && (
+          {(attachments.length > 0 || chatPin) && (
             <motion.div className="attachment-strip" initial={{ opacity: 0, scale: .995 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: .995 }} transition={{ duration: .12, ease: 'easeOut' }}>
+              {chatPin && <MapContextChip pin={chatPin} language={language} onRemove={onRemoveChatPin} />}
               {attachments.map((attachment) => (
                 <span className={`attachment-chip ${attachment.previewUrl ? 'has-preview' : ''}`} key={attachment.id}>
                   {attachment.previewUrl ? <img src={attachment.previewUrl} alt="" /> : attachment.type === 'file' && <FileText size={13} />}
@@ -452,7 +420,7 @@ export function Composer({
               className={attachMenuOpen ? 'round-control is-active' : 'round-control'}
               onClick={() => {
                 setAttachMenuOpen((current) => !current);
-                setPickerOpen(null);
+                setPickerOpen(false);
                 setDepthOpen(false);
               }}
               aria-label={isIndonesian ? 'Tambah konteks' : 'Add context'}
@@ -464,39 +432,30 @@ export function Composer({
             <input ref={fileInputRef} className="visually-hidden" type="file" tabIndex={-1} aria-hidden="true" multiple onChange={(event) => { void handleFiles(Array.from(event.target.files ?? []), 'file'); event.target.value = ''; }} />
             <input ref={imageInputRef} className="visually-hidden" type="file" tabIndex={-1} aria-hidden="true" accept="image/*" multiple onChange={(event) => { void handleFiles(Array.from(event.target.files ?? []), 'image'); event.target.value = ''; }} />
 
-            <motion.button
-              ref={baseButtonRef}
-              className={pickerOpen === 'base' ? 'base-launcher is-active' : 'base-launcher'}
+            <button
+              ref={opportunityButtonRef}
+              type="button"
+              className={`base-launcher opportunity-launcher${pickerOpen ? ' is-active' : ''}`}
+              onKeyDown={event => {
+                if (event.key === 'Tab' && !event.shiftKey && pickerOpen) {
+                  const first = pickerPopoverRef.current?.querySelector<HTMLButtonElement>('.opportunity-picker-grid button');
+                  if (first) { event.preventDefault(); first.focus(); }
+                }
+              }}
               onClick={() => {
-                setPickerOpen((current) => current === 'base' ? null : 'base');
+                textareaRef.current?.blur();
+                setPickerOpen(current => !current);
                 setAttachMenuOpen(false);
                 setDepthOpen(false);
               }}
-              whileTap={{ scale: 0.98 }}
-              aria-label={(isIndonesian ? 'Ruang kerja · ' : 'Base · ') + groupLabel(selectedGroup.id, language)}
-              aria-expanded={pickerOpen === 'base'}
+              aria-label={menuLabel}
+              aria-controls={pickerOpen ? opportunityMenuId : undefined}
+              aria-expanded={pickerOpen}
             >
-              <span className="base-launcher-icon" style={{ '--context-accent': selectedGroup.accent } as React.CSSProperties}><SelectedGroupIcon size={16} /></span>
-              <span className="launcher-copy"><strong>{groupLabel(selectedGroup.id, language)}</strong></span>
-              <ChevronDown size={14} />
-            </motion.button>
-
-            <motion.button
-              ref={viewButtonRef}
-              className={pickerOpen === 'view' ? 'view-launcher is-active' : 'view-launcher'}
-              onClick={() => {
-                setPickerOpen((current) => current === 'view' ? null : 'view');
-                setAttachMenuOpen(false);
-                setDepthOpen(false);
-              }}
-              whileTap={{ scale: 0.98 }}
-              aria-label={(isIndonesian ? 'Tampilan · ' : 'View · ') + toolLabel(selectedTool.id, language)}
-              aria-expanded={pickerOpen === 'view'}
-            >
-              <span className="view-launcher-icon" aria-hidden="true"><SelectedToolIcon size={16} /></span>
-              <span className="launcher-copy"><strong>{toolLabel(selectedTool.id, language)}</strong></span>
-              <ChevronDown size={14} />
-            </motion.button>
+              <span className="base-launcher-icon" style={{ '--context-accent': opportunity.accent } as React.CSSProperties}><OpportunityIcon size={16} aria-hidden="true" /></span>
+              <span className="launcher-copy"><strong>{menuLabel}</strong></span>
+              <ChevronDown size={13} aria-hidden="true" />
+            </button>
 
           </div>
 
@@ -513,7 +472,7 @@ export function Composer({
                 onClick={() => {
                   setDepthOpen(current => !current);
                   setAttachMenuOpen(false);
-                  setPickerOpen(null);
+                  setPickerOpen(false);
                   if (!dictation.active) dismissDictation();
                 }}
               ><Settings2 size={18} aria-hidden="true" /></button>
@@ -530,15 +489,15 @@ export function Composer({
               </div>}
             </div>}
 
-            <motion.button
+            {activeTool !== 'ask-anything' && (<motion.button
               className="round-control full-view-control"
               onClick={() => onOpenFullView(activeTool)}
-              aria-label={(isIndonesian ? 'Buka layar penuh · ' : 'Open full view · ') + toolLabel(selectedTool.id, language)}
+              aria-label={(isIndonesian ? 'Buka layar penuh · ' : 'Open full view · ') + toolLabel(activeTool, language)}
               data-composer-tooltip={isIndonesian ? 'Buka layar penuh' : 'Open full view'}
               whileTap={{ scale: 0.86 }}
             >
               <Maximize2 size={17} aria-hidden="true" />
-            </motion.button>
+            </motion.button>)}
 
             {dictation.supported && <div className="composer-control-anchor">
               <button
@@ -552,7 +511,7 @@ export function Composer({
                 onClick={() => {
                   setDepthOpen(false);
                   setAttachMenuOpen(false);
-                  setPickerOpen(null);
+                  setPickerOpen(false);
                   void dictation.toggle();
                 }}
               ><Mic size={19} aria-hidden="true" /></button>

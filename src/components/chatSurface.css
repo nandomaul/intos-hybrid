@@ -207,3 +207,24 @@
     font-size: 14px;
   }
 }
+
+.chat-viewport .has-canvas .adaptive-canvas {
+  margin: 0 0 22px;
+  border-radius: 0;
+}
+
+.chat-viewport .has-canvas .canvas-header {
+  padding-inline: clamp(10px, 2vw, 20px);
+}
+
+.chat-viewport .has-canvas .canvas-title strong {
+  font-size: clamp(13px, 1.4vw, 17px);
+}
+
+@media (max-width: 640px) {
+  .chat-viewport .has-canvas .canvas-open-button {
+    font-size: 0;
+    padding-inline: 7px;
+  }
+  .chat-viewport .has-canvas .canvas-title strong { max-width: 54vw; }
+}

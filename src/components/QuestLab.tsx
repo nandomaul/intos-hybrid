@@ -4,7 +4,6 @@ import {
   BarChart3,
   BookOpenCheck,
   Check,
-  ChevronRight,
   CircleAlert,
   Database,
   FlaskConical,
@@ -19,6 +18,7 @@ import {
   Target,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { previewDecisions } from '../quest/previewDecisions';
 import { decisionRule } from '../quest/draft';
 import { QUEST_PLATFORMS } from '../quest/seed';
 import {
@@ -142,8 +142,8 @@ export function QuestLab({ activeTab: controlledTab, onTabChange, experimentEntr
   const [state, setState] = useState<QuestLabState>(loadQuestState);
   const [storageError, setStorageError] = useState('');
   const [openedABExperimentId, setOpenedABExperimentId] = useState<string | null>();
-  const [questTemplateOpen, setQuestTemplateOpen] = useState(false);
-  const [internalTab, setInternalTab] = useState<AlgorithmTab>('board');
+  const [questTemplateOpen, setQuestTemplateOpen] = useState(true);
+  const [internalTab, setInternalTab] = useState<AlgorithmTab>('experiment');
   const activeTab = controlledTab ?? internalTab;
   const changeTab = (tab: AlgorithmTab) => {
     if (controlledTab === undefined) setInternalTab(tab);
@@ -181,6 +181,11 @@ export function QuestLab({ activeTab: controlledTab, onTabChange, experimentEntr
     ? state.abExperiments[0]
     : state.abExperiments.find((item) => item.id === openedABExperimentId);
   const abDecisionCount = state.abExperiments.reduce((count, experiment) => count + experiment.decisions.length, 0);
+
+  // Examples stay out of the experiment store, exports and saved decisions.
+  const examples = state.memory.length ? [] : previewDecisions(language);
+  const sampleCount = examples.length;
+  const sampleQualifier = sampleCount ? copy(' · includes examples', ' · termasuk contoh') : '';
 
   useEffect(() => {
     if (isDemoSession) return;
@@ -296,7 +301,7 @@ export function QuestLab({ activeTab: controlledTab, onTabChange, experimentEntr
 
   return (
     <div className="algorithm-shell">
-      {activeTab !== 'experiment' && (activeTab !== 'memory' || abDecisionCount === 0) && (
+      {(activeTab === 'board' || activeTab === 'sources') && (
         <header className="algorithm-hero">
           <div>
             <span className="tool-kicker">{copy('Opportunity · Algorithm Quest', 'Peluang · Algorithm Quest')}</span>
@@ -443,12 +448,12 @@ export function QuestLab({ activeTab: controlledTab, onTabChange, experimentEntr
                   quest={selectedQuest}
                   drafts={state.drafts}
                   language={language}
-                  entry={experimentEntry}
+                  entry={experimentEntry ?? 'sample'}
                   workspaceId={isDemoSession ? 'labs-ab' : undefined}
                   onSaved={() => setState(loadQuestState())}
                   onStarted={(next, id) => { setState(next); setOpenedABExperimentId(id); }}
                 />
-                {!isDemoSession && <details className="algorithm-plan-card quest-template" open={questTemplateOpen}
+                {selectedQuest?.experiment && <details className="algorithm-plan-card quest-template" open={questTemplateOpen}
                   onToggle={(event) => setQuestTemplateOpen(event.currentTarget.open)}>
                   <summary>{copy('Quest template', 'Templat Quest')}</summary>
                   <div className="algorithm-view">
@@ -458,7 +463,11 @@ export function QuestLab({ activeTab: controlledTab, onTabChange, experimentEntr
                     </section>
 
                     {!activeExperiment ? (
-                      <section className="algorithm-empty-state"><FlaskConical size={30} /><h3>{copy('The plan is flexible until the experiment starts.', 'Rencana bisa diubah sampai eksperimen dimulai.')}</h3><p>{copy('Choose a Quest, then lock the hypothesis, budget, behavioral metrics, and success criteria before reviewing results.', 'Pilih Quest, lalu kunci hipotesis, biaya, metrik perilaku, dan kriteria keberhasilan sebelum meninjau hasil.')}</p><button className="algorithm-primary-action" onClick={startExperiment}><Play size={15} /> {copy('Start with selected Quest', 'Mulai dari Quest terpilih')}</button></section>
+                      <section className="algorithm-plan-card">
+                        <header><div><span>{copy('Selected Quest', 'Quest terpilih')}</span><h3>{selectedQuest.title}</h3><p>{selectedQuest.experiment.hypothesis}</p></div></header>
+                        <ListBlock title={copy('Success criteria', 'Kriteria keberhasilan')} items={selectedQuest.experiment.successCriteria} empty={noData} />
+                        <button className="algorithm-primary-action" onClick={startExperiment}><Play size={15} /> {copy('Start with selected Quest', 'Mulai dari Quest terpilih')}</button>
+                      </section>
                     ) : (
                       <div className="algorithm-experiment-grid">
                         <section className="algorithm-plan-card">
@@ -513,9 +522,9 @@ export function QuestLab({ activeTab: controlledTab, onTabChange, experimentEntr
             <section className="algorithm-memory-summary">
               <div><span>{copy('Platforms', 'Platform')}</span><strong>{QUEST_PLATFORMS.length}</strong></div>
               <div><span>{copy('Quest snapshots', 'Rekaman Quest')}</span><strong>{Object.values(state.boards).reduce((sum, board) => sum + board.items.length, 0)}</strong></div>
-              <div><span>{copy('Experiments', 'Eksperimen')}</span><strong>{state.experiments.length + state.abExperiments.length}</strong></div>
-              <div><span>{copy('Decisions', 'Keputusan')}</span><strong>{state.decisions.filter((item) => item.finalAction).length
-                + abDecisionCount}</strong></div>
+              <div><span>{copy('Experiments', 'Eksperimen')}{sampleQualifier}</span><strong>{state.experiments.length + state.abExperiments.length + sampleCount}</strong></div>
+              <div><span>{copy('Decisions', 'Keputusan')}{sampleQualifier}</span><strong>{state.decisions.filter((item) => item.finalAction).length
+                + abDecisionCount + sampleCount}</strong></div>
             </section>
             <section className="algorithm-memory-list">
               {state.memory.length ? [...state.memory].reverse().map((entry) => {
@@ -525,17 +534,26 @@ export function QuestLab({ activeTab: controlledTab, onTabChange, experimentEntr
                   <article key={entry.id}><span>{enumLabel(entry.kind, memoryKinds)}</span>
                     <div><strong>{experiment && decision ? `${abDecisionLabel(decision.action, language)} · ${experiment.abTest.question}` : entry.title}</strong><p>{entry.detail}</p><small>{date(entry.createdAt)}</small>
                       {experiment && decision && (
-                        <details className="ab-memory-detail">
-                          <summary>{copy('Open decision', 'Buka keputusan')}</summary>
+                        <details className="ab-memory-detail" open>
+                          <summary>{copy('Decision evidence', 'Bukti keputusan')}</summary>
                           <ABResultEvidence experiment={experiment} result={decision.result} language={language} describeVariants />
                           <p className="ab-memory-rule">{decisionRule(experiment.abTest.targetDeltaPp, experiment.minimumExposures, language)}</p>
                         </details>
                       )}
                     </div>
-                    <ChevronRight size={15} />
                   </article>
                 );
-              }) : <div className="algorithm-empty-state"><History size={30} /><h3>{copy('No memories yet', 'Belum ada memori')}</h3><p>{copy('Run an experiment and record a decision to save your first learning.', 'Jalankan eksperimen dan catat keputusan untuk menyimpan pembelajaran pertama.')}</p></div>}
+              }) : examples.map(example => (
+                <article key={example.id} className="algorithm-preview-record">
+                  <span>{copy('Fictional example', 'Contoh fiktif')}</span>
+                  <div>
+                    <small>{example.test}</small>
+                    <strong>{example.title}</strong>
+                    <p>{example.detail}</p>
+                    <p><b>{copy('Next test', 'Uji berikutnya')}</b> · {example.next}</p>
+                  </div>
+                </article>
+              ))}
             </section>
           </motion.div>
         )}

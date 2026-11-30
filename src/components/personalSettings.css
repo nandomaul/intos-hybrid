@@ -1,5 +1,13 @@
 .personal-settings .settings-lead { margin-bottom: 23px; }
 
+.settings-title,
+.settings-header-actions { display: flex; gap: 8px; align-items: center; }
+.settings-title { justify-content: space-between; }
+.settings-header-actions .icon-button,
+.settings-title .icon-button { min-width: 44px; min-height: 44px; }
+.settings-title .icon-button[aria-pressed='true'],
+.settings-header-actions .icon-button[aria-pressed='true'] { background: var(--surface-solid); color: var(--text); }
+
 .personal-profile-photo {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

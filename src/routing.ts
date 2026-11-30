@@ -107,7 +107,7 @@ export function buildAppPath(
 
   const toolMode = TOOL_BY_ID[fullViewTool].mode;
   const segments = [toolMode, toolSegment(fullViewTool)];
-  if (fullViewTool === 'quest-lab') segments.push(subView ?? 'board');
+  if (fullViewTool === 'quest-lab') segments.push(subView ?? 'experiment');
   if (mode !== toolMode || !isBaseConversation(state, conversation)) segments.push(conversationSlug(conversation));
   return pathWithBase(`/${segments.join('/')}`);
 }
@@ -133,10 +133,11 @@ export function parseAppPath(pathname: string, state: IntelligenceState): Parsed
   const mode = validMode(segments[0]);
 
   if (segments.length <= 1) {
+    const conversation = baseConversationForMode(state, mode);
     return {
       mode,
-      toolId: DEFAULT_TOOL_BY_MODE[mode],
-      conversationId: baseConversationForMode(state, mode)?.id,
+      toolId: conversation?.activeTool ?? DEFAULT_TOOL_BY_MODE[mode],
+      conversationId: conversation?.id,
       fullView: false,
       subView: null,
     };
@@ -169,6 +170,6 @@ export function parseAppPath(pathname: string, state: IntelligenceState): Parsed
     toolId: validTool,
     conversationId: conversation?.id,
     fullView: true,
-    subView: validTool === 'quest-lab' ? (subView ?? 'board') : null,
+    subView: validTool === 'quest-lab' ? (subView ?? 'experiment') : null,
   };
 }

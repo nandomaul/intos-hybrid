@@ -1,39 +1,28 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   ArrowRight,
   BarChart3,
   BrainCircuit,
-  ChevronDown,
   CircleDollarSign,
   Database,
   ExternalLink,
-  Hourglass,
-  MapPinned,
-  MessageSquareMore,
-  Minus,
-  Network,
-  PieChart,
-  Search,
-  Settings2,
   ShieldCheck,
   Sparkles,
   Target,
   TrendingDown,
   TrendingUp,
   UsersRound,
-  WalletCards,
+  X,
   Wifi,
-  WifiOff,
 } from 'lucide-react';
 import { getTool, getToolGroup } from '../data/toolCatalog';
+import { judgeSampleTasks } from '../decision/judgeSamples';
 import { useDecisionTasks } from '../decision/taskStore';
+import { formatUsd } from '../decision/usd';
 import { groupLabel, toolLabel } from '../i18n';
-import type { AppLanguage, Project, ToolId } from '../types';
+import type { AppLanguage, IntelligenceState, Project, ToolId } from '../types';
 import {
   AreaTrendChart,
-  DualTrendChart,
-  InsightStatus,
-  InteractiveBarChart,
   MetricDeck,
   type ChartPeriod,
   type MetricItem,
@@ -41,15 +30,32 @@ import {
 } from './InsightCharts';
 import { QuestLab, type AlgorithmTab } from './QuestLab';
 import type { ExperimentEntry } from './ExperimentDraftEditor';
+import { OpportunityLocations } from './OpportunityLocations';
+import type { MapChatPin } from '../decision/mapChatContext';
 import { WorkspaceCalendar } from './WorkspaceCalendar';
+import { OpportunityFinance, OpportunityMarketing } from './OpportunityEconomics';
+import { DecisionReview } from './DecisionReview';
+import { WorkspaceToolContent } from './WorkspaceToolContent';
 import './adaptiveTaskViews.css';
 
 interface AdaptiveCanvasProps {
   activeTool: ToolId;
   language: AppLanguage;
-  expanded: boolean;
   project?: Project;
-  onToggle: () => void;
+  opportunityPlan?: ReactNode;
+  mapArea?: string;
+  mapSessionKey?: string;
+  isVisible?: boolean;
+  chatPin?: MapChatPin;
+  onChatPinChange?: (pin: MapChatPin) => void;
+  questTab?: AlgorithmTab;
+  experimentEntry?: ExperimentEntry;
+  onQuestTabChange?: (tab: AlgorithmTab) => void;
+  workspace?: Pick<IntelligenceState, 'projects' | 'conversations'>;
+  onSettings?: () => void;
+  onImproveDecision?: (prompt: string) => void;
+  onClose: () => void;
+  onToolChange: (toolId: ToolId) => void;
   onOpenFullView: (toolId: ToolId) => void;
 }
 
@@ -70,6 +76,13 @@ function series(period: ChartPeriod, values: number[], comparison?: number[], no
     note: notes?.[index],
   }));
 }
+
+const opportunityPeriodLabelsId: Record<ChartPeriod, string[]> = {
+  '7D': ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'],
+  '30D': ['1 Agu', '5 Agu', '10 Agu', '15 Agu', '20 Agu', '25 Agu', '30 Agu'],
+  '90D': ['Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov'],
+  '1Y': ['Sep', 'Nov', 'Jan', 'Mar', 'Mei', 'Jul', 'Agu'],
+};
 
 const opportunityValues: Record<string, Record<ChartPeriod, number[]>> = {
   records: {
@@ -97,10 +110,10 @@ const opportunityValues: Record<string, Record<ChartPeriod, number[]>> = {
     '1Y': [18, 22, 27, 31, 38, 43, 51],
   },
   value: {
-    '7D': [4.1, 4.3, 4.8, 5.2, 6.1, 7.0, 8.2],
-    '30D': [3.2, 3.8, 4.6, 4.4, 5.7, 6.8, 8.2],
-    '90D': [5.8, 6.4, 7.2, 8.1, 8.9, 10.2, 11.6],
-    '1Y': [8.2, 10.1, 12.8, 15.2, 18.6, 22.4, 27.1],
+    '7D': [260, 275, 305, 330, 385, 445, 520],
+    '30D': [205, 240, 290, 280, 360, 430, 520],
+    '90D': [365, 405, 455, 515, 565, 645, 735],
+    '1Y': [520, 640, 810, 965, 1180, 1420, 1720],
   },
 };
 
@@ -110,11 +123,11 @@ function OpportunityBoard({ language }: { language: AppLanguage }) {
   const id = language === 'id';
 
   const metrics: MetricItem[] = [
-    { id: 'records', label: id ? 'Rekaman' : 'Records', value: '315', detail: id ? '30 hari' : '30 days', delta: '+11', status: id ? 'Demo' : 'Demo', icon: Database },
-    { id: 'rising', label: id ? 'Naik' : 'Rising', value: '90', detail: id ? 'momentum positif' : 'positive momentum', delta: '+12%', status: 'Demo', tone: 'green', icon: TrendingUp },
-    { id: 'falling', label: id ? 'Turun' : 'Falling', value: '60', detail: id ? 'perlu ditinjau' : 'needs review', delta: '-8%', status: 'Demo', tone: 'red', icon: TrendingDown },
-    { id: 'reopened', label: id ? 'Dibuka ulang' : 'Reopened', value: '15', detail: id ? 'sinyal lama aktif' : 'old signal active', delta: '+4', status: id ? 'Demo' : 'Demo', tone: 'blue', icon: BrainCircuit },
-    { id: 'value', label: id ? 'Nilai potensial' : 'Potential value', value: 'Rp 8,2M', detail: id ? 'nilai contoh' : 'sample value', delta: '+18%', status: 'Demo', tone: 'green', icon: CircleDollarSign },
+    { id: 'records', label: id ? 'Peluang tercatat' : 'Tracked ideas', value: '315', detail: id ? '30 hari' : '30 days', delta: '+11', status: id ? 'Demo' : 'Demo', icon: Database },
+    { id: 'rising', label: id ? 'Tren naik' : 'Gaining momentum', value: '90', detail: id ? 'momentum positif' : 'positive momentum', delta: '+12%', status: 'Demo', tone: 'green', icon: TrendingUp },
+    { id: 'falling', label: id ? 'Tren turun' : 'Losing momentum', value: '60', detail: id ? 'perlu ditinjau' : 'needs review', delta: '-8%', status: 'Demo', tone: 'red', icon: TrendingDown },
+    { id: 'reopened', label: id ? 'Perlu dicek lagi' : 'Revisit', value: '15', detail: id ? 'sinyal lama aktif' : 'old signal active', delta: '+4', status: id ? 'Demo' : 'Demo', tone: 'blue', icon: BrainCircuit },
+    { id: 'value', label: id ? 'Nilai potensial' : 'Potential value', value: formatUsd(opportunityValues.value['30D'].at(-1)!, language), detail: id ? 'contoh dalam USD' : 'sample in USD', status: 'Demo', tone: 'green', icon: CircleDollarSign },
   ];
 
   const data = useMemo(() => {
@@ -124,33 +137,40 @@ function OpportunityBoard({ language }: { language: AppLanguage }) {
       if (metric === 'reopened') return Math.max(0, value * 0.62);
       return value * (0.62 + index * 0.018);
     });
-    return series(period, values, comparison);
-  }, [metric, period]);
+    const points = series(period, values, comparison);
+    return id ? points.map((point, index) => ({ ...point, label: opportunityPeriodLabelsId[period][index] })) : points;
+  }, [id, metric, period]);
 
   const selected = metrics.find((item) => item.id === metric) ?? metrics[1];
   const formatValue = metric === 'value'
-    ? (value: number) => `Rp ${value.toFixed(1)}M`
+    ? (value: number) => formatUsd(value, language)
     : (value: number) => `${Math.round(value)}`;
 
   return (
-    <div className="tool-view-stack insight-view-stack opportunity-chart-region">
-      <MetricDeck items={metrics} activeId={metric} onSelect={setMetric} />
-      <AreaTrendChart
-        eyebrow={id ? 'Aktivitas peluang' : 'Opportunity activity'}
-        title={`${selected.label} · ${period}`}
-        data={data}
-        period={period}
-        onPeriodChange={setPeriod}
-        valueLabel={selected.label}
-        formatValue={formatValue}
-        footer={id ? 'Data contoh' : 'Sample data'}
-        tone="green"
-        language={language}
-        curve="soft"
-        animateGeometry
-        comparisonLabel={id ? 'Pembanding contoh' : 'Sample baseline'}
-      />
-    </div>
+    <section className="opportunity-chart-region opportunity-sample-trends" aria-label={id ? 'Tren peluang' : 'Opportunity trends'}>
+      <h3>{id ? 'Tren peluang' : 'Opportunity trends'}</h3>
+      <div className="tool-view-stack insight-view-stack">
+        <p className="insight-explanation">{id
+          ? 'Pilih satu angka dan rentang waktu untuk melihat trennya. Angka ini memakai data rekaan untuk memperlihatkan cara membaca panel.'
+          : 'Select a metric and time range to see how it changes. The numbers use fictional data to show how the board works.'}</p>
+        <MetricDeck items={metrics} activeId={metric} onSelect={setMetric} />
+        <AreaTrendChart
+          eyebrow={id ? 'Aktivitas peluang' : 'Opportunity activity'}
+          title={`${selected.label} · ${period}`}
+          data={data}
+          period={period}
+          onPeriodChange={setPeriod}
+          valueLabel={selected.label}
+          formatValue={formatValue}
+          footer={id ? 'Data contoh' : 'Sample data'}
+          tone="green"
+          language={language}
+          curve="soft"
+          animateGeometry
+          comparisonLabel={id ? 'Pembanding contoh' : 'Sample baseline'}
+        />
+      </div>
+    </section>
   );
 }
 
@@ -252,125 +272,6 @@ function StrategyView({ language }: { language: AppLanguage }) {
   );
 }
 
-const financeData: Record<string, Record<ChartPeriod, TrendPoint[]>> = {
-  cash: {
-    '7D': series('7D', [27, 28, 27.5, 29, 30.2, 31.1, 32.3], [25, 25.5, 26, 26.4, 27, 27.5, 28]),
-    '30D': series('30D', [24, 25.8, 27.2, 26.5, 28.8, 30.4, 32.3], [23, 24, 25, 26, 27, 28, 29]),
-    '90D': series('90D', [18, 20, 22.5, 24, 26, 29, 32.3], [19, 20.5, 22, 23.5, 25, 27, 29]),
-    '1Y': series('1Y', [12, 15, 18, 21, 24, 28, 32.3], [13, 16, 19, 22, 25, 28, 31]),
-  },
-  budget: {
-    '7D': series('7D', [1.2, 1.8, 2.5, 3.2, 4.1, 5.2, 6.1], [6.1, 6.1, 6.1, 6.1, 6.1, 6.1, 6.1]),
-    '30D': series('30D', [.8, 1.4, 2.1, 3, 4, 5.1, 6.1], [6.1, 6.1, 6.1, 6.1, 6.1, 6.1, 6.1]),
-    '90D': series('90D', [.6, 1.2, 1.8, 2.7, 3.6, 4.8, 6.1], [6.1, 6.1, 6.1, 6.1, 6.1, 6.1, 6.1]),
-    '1Y': series('1Y', [.4, .8, 1.5, 2.4, 3.5, 4.9, 6.1], [6.1, 6.1, 6.1, 6.1, 6.1, 6.1, 6.1]),
-  },
-  forecast: {
-    '7D': series('7D', [11, 18, 28, 42, 61, 83, 108], [42, 58, 76, 94, 116, 139, 165]),
-    '30D': series('30D', [8, 16, 24, 19, 38, 45, 30], [45, 82, 126, 173, 228, 291, 365.3]),
-    '90D': series('90D', [18, 32, 48, 67, 92, 124, 162], [64, 112, 172, 236, 310, 392, 486]),
-    '1Y': series('1Y', [60, 92, 128, 175, 232, 305, 390], [110, 180, 260, 360, 480, 620, 790]),
-  },
-  actual: {
-    '7D': series('7D', [4, 8, 12, 16, 20, 25, 30], [42, 58, 76, 94, 116, 139, 165]),
-    '30D': series('30D', [3, 8, 11, 9, 16, 22, 30], [45, 82, 126, 173, 228, 291, 365.3]),
-    '90D': series('90D', [8, 18, 28, 42, 61, 84, 112], [64, 112, 172, 236, 310, 392, 486]),
-    '1Y': series('1Y', [28, 52, 81, 118, 163, 219, 286], [110, 180, 260, 360, 480, 620, 790]),
-  },
-  runway: {
-    '7D': series('7D', [6.3, 6.4, 6.5, 6.7, 6.8, 7, 7.1], [6, 6, 6, 6, 6, 6, 6]),
-    '30D': series('30D', [5.8, 6, 6.1, 6.3, 6.5, 6.8, 7.1], [6, 6, 6, 6, 6, 6, 6]),
-    '90D': series('90D', [4.9, 5.2, 5.6, 5.9, 6.3, 6.7, 7.1], [6, 6, 6, 6, 6, 6, 6]),
-    '1Y': series('1Y', [3.2, 3.8, 4.5, 5.1, 5.8, 6.5, 7.1], [6, 6, 6, 6, 6, 6, 6]),
-  },
-};
-
-function FinanceView({ language }: { language: AppLanguage }) {
-  const id = language === 'id';
-  const [period, setPeriod] = useState<ChartPeriod>('30D');
-  const [metric, setMetric] = useState('actual');
-  const number = new Intl.NumberFormat(id ? 'id-ID' : 'en-US', { maximumFractionDigits: 1 });
-  const money = (value: number) => `Rp ${number.format(value)}${id ? 'jt' : 'M'}`;
-  const periodLabel = id ? { '7D': '7H', '30D': '30H', '90D': '90H', '1Y': '1T' }[period] : period;
-  const metrics: MetricItem[] = [
-    { id: 'cash', label: id ? 'Kas tersedia' : 'Cash available', value: money(32.3), detail: id ? 'saldo demo saat ini' : 'current demo balance', delta: `+${number.format(8.2)}%`, status: 'Demo', icon: WalletCards },
-    { id: 'budget', label: id ? 'Anggaran validasi' : 'Validation budget', value: money(6.1), detail: id ? 'pagu terpisah' : 'separate cap', delta: id ? '73% terpakai' : '73% used', status: id ? 'Estimasi' : 'Estimate', tone: 'green', icon: ShieldCheck },
-    { id: 'forecast', label: id ? 'Proyeksi pendapatan' : 'Forecast revenue', value: money(365.3), detail: id ? '30 hari' : '30 days', delta: '+18%', status: id ? 'Proyeksi' : 'Forecast', tone: 'green', icon: TrendingUp },
-    { id: 'actual', label: id ? 'Pendapatan aktual' : 'Actual revenue', value: money(30), detail: id ? '−92% dari proyeksi' : '−92% vs forecast', delta: `+${money(5)}`, status: id ? 'Aktual' : 'Actual', tone: 'red', icon: PieChart },
-    { id: 'runway', label: id ? 'Ketahanan kas' : 'Runway', value: number.format(7.1), unit: id ? 'bulan' : 'months', detail: id ? 'skenario demo' : 'demo scenario', delta: `+${number.format(1.1)}`, status: id ? 'Estimasi' : 'Estimate', tone: 'yellow', icon: Hourglass },
-  ];
-  const selected = metrics.find((item) => item.id === metric) ?? metrics[3];
-  const labels = id
-    ? { '7D': ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'], '30D': ['1 Agu', '5 Agu', '10 Agu', '15 Agu', '20 Agu', '25 Agu', '30 Agu'], '90D': ['Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov'], '1Y': ['Sep', 'Nov', 'Jan', 'Mar', 'Mei', 'Jul', 'Agu'] }[period]
-    : periodLabels[period];
-  const currentData = financeData[metric][period].map((point, index) => ({
-    ...point, label: labels[index],
-    ...(metric === 'forecast' && point.comparison !== undefined ? { value: point.comparison, comparison: point.value } : {}),
-  }));
-  const formatter = metric === 'runway' ? (value: number) => `${number.format(value)} ${id ? 'bln' : 'mo'}` : money;
-  const actualLabel = id ? 'Pendapatan aktual' : 'Actual revenue';
-  const bars = financeData.actual[period].map((point, index) => ({ ...point, label: labels[index], detail: actualLabel }));
-
-  return (
-    <div className="tool-view-stack insight-view-stack">
-      <MetricDeck items={metrics} activeId={metric} onSelect={setMetric} />
-      <div className="insight-finance-toolbar">
-        <div><InsightStatus tone="green">{id ? 'Demo lokal · interaktif' : 'Local demo · interactive'}</InsightStatus><span>{id ? 'Pilih metrik untuk mengubah fokus grafik.' : 'Click a metric to change chart focus.'}</span></div>
-        <div className="insight-inline-periods">
-          {(['7D', '30D', '90D', '1Y'] as ChartPeriod[]).map((value) => <button key={value} type="button" aria-pressed={period === value} className={period === value ? 'is-active' : ''} onClick={() => setPeriod(value)}>{id ? value.replace('D', 'H').replace('Y', 'T') : value}</button>)}
-        </div>
-      </div>
-      <div className="insight-dashboard-split">
-        <InteractiveBarChart title={actualLabel} eyebrow={id ? 'Per periode' : 'Per period'} data={bars} formatValue={money} tone="purple" />
-        <DualTrendChart title={`${selected.label} · ${periodLabel}`} eyebrow={id ? 'Tren dan pembanding' : 'Trend and comparison'} data={currentData} primaryLabel={selected.label} comparisonLabel={metric === 'budget' ? (id ? 'Batas anggaran' : 'Budget limit') : metric === 'runway' ? (id ? 'Batas aman' : 'Safe line') : metric === 'forecast' ? actualLabel : (id ? 'Proyeksi' : 'Forecast')} formatValue={formatter} curve="linear" />
-      </div>
-    </div>
-  );
-}
-
-function MarketingView({ language }: { language: AppLanguage }) {
-  const id = language === 'id';
-  const [period, setPeriod] = useState<ChartPeriod>('30D');
-  const [campaign, setCampaign] = useState(0);
-  const campaigns = [
-    { name: 'Bogor Property Reality Check', channel: 'Instagram + TikTok', response: 4.8, leads: 36 },
-    { name: 'Stop AI-Decorated Productivity', channel: 'LinkedIn + X', response: 2.9, leads: 18 },
-    { name: 'Menu Redesign Before/After', channel: 'Instagram + YouTube', response: 3.7, leads: 24 },
-  ];
-  const selected = campaigns[campaign];
-  const trend = series(period, [1.2, 1.8, 2.4, 2.1, 3.2, 3.9, selected.response], undefined, [
-    id ? 'Baseline eksperimen.' : 'Experiment baseline.',
-    id ? 'Hook pertama diuji.' : 'First hook tested.',
-    id ? 'Audience dipersempit.' : 'Audience narrowed.',
-    id ? 'Respons menurun setelah repetisi.' : 'Response softened after repetition.',
-    id ? 'Creative kedua menaikkan respons.' : 'Second creative improved response.',
-    id ? 'Lead quality mulai stabil.' : 'Lead quality started to stabilize.',
-    id ? `${selected.leads} lead berkualitas terdeteksi.` : `${selected.leads} qualified leads detected.`,
-  ]);
-  return (
-    <div className="tool-view-stack insight-view-stack">
-      <MetricDeck items={[
-        { id: 'signals', label: id ? 'Sinyal aktif' : 'Active signals', value: '3', detail: id ? '2 naik' : '2 rising', delta: '+1', status: id ? 'Demo' : 'Demo', tone: 'green' },
-        { id: 'campaigns', label: id ? 'Kampanye' : 'Campaigns', value: '3', detail: id ? '1 aktif' : '1 active', status: id ? 'Demo' : 'Demo' },
-        { id: 'response', label: id ? 'Rata-rata respons' : 'Avg response', value: `${selected.response}%`, detail: id ? 'demo internal' : 'internal demo', delta: '+0,8%', status: id ? 'Estimasi' : 'Estimate', tone: 'green' },
-        { id: 'leads', label: id ? 'Lead berkualitas' : 'Qualified leads', value: `${selected.leads}`, detail: id ? 'lintas channel' : 'across channels', delta: '+9', status: id ? 'Demo' : 'Demo', tone: 'yellow' },
-        { id: 'revenue', label: id ? 'Revenue teratribusi' : 'Attributed revenue', value: 'Rp 0', detail: id ? 'aktual saja' : 'actual only', status: id ? 'Aktual' : 'Actual', tone: 'red' },
-      ]} />
-      <div className="marketing-layout fluid-marketing-layout insight-marketing-layout">
-        <AreaTrendChart eyebrow={id ? 'Respons kampanye' : 'Campaign response'} title={selected.name} data={trend} period={period} onPeriodChange={setPeriod} valueLabel={id ? 'Respons' : 'Response'} formatValue={(value) => `${value.toFixed(1)}%`} footer={`${selected.channel} · ${selected.leads} leads`} tone="red" language={language} curve="soft" />
-        <section className="campaign-list clean-list">
-          <header><span>{id ? 'Kampanye' : 'Campaigns'}</span><strong>{id ? 'Pilih eksperimen' : 'Choose experiment'}</strong></header>
-          {campaigns.map((item, index) => (
-            <button key={item.name} className={campaign === index ? 'is-selected' : ''} onClick={() => setCampaign(index)}>
-              <i className={index === 0 ? 'green' : ''} /><span><strong>{item.name}</strong><small>{item.channel} · {item.response}%</small></span><ArrowRight size={15} />
-            </button>
-          ))}
-        </section>
-      </div>
-    </div>
-  );
-}
-
 function taskStatusLabel(done: boolean, indonesian: boolean) {
   if (indonesian) return done ? 'Selesai' : 'Aktif';
   return done ? 'Done' : 'Open';
@@ -383,96 +284,9 @@ function TaskStorageNotice({ visible, language }: { visible: boolean; language: 
     : 'Browser storage failed. Task changes are available until this page closes.'}</p>;
 }
 
-function MemoryView({ language }: { language: AppLanguage }) {
-  const id = language === 'id';
-  const [period, setPeriod] = useState<ChartPeriod>('90D');
-  const memoryTrend = series(period, [58, 64, 66, 72, 78, 82, 86], undefined, [
-    id ? 'Baseline memori.' : 'Memory baseline.',
-    id ? 'Dua sumber ditautkan.' : 'Two sources linked.',
-    id ? 'Kontradiksi pertama ditandai.' : 'First contradiction flagged.',
-    id ? 'Decision rationale ditambahkan.' : 'Decision rationale added.',
-    id ? 'Outcome coverage membaik.' : 'Outcome coverage improved.',
-    id ? 'Sumber lebih mudah ditelusuri.' : 'Sources became easier to trace.',
-    id ? 'Quality score mencapai 86%.' : 'Quality score reached 86%.',
-  ]);
-  return (
-    <div className="memory-tool-layout fluid-memory-layout">
-      <section className="memory-ring-card"><span>{id ? 'Kualitas memori' : 'Memory quality'}</span><div className="memory-ring"><strong>86%</strong><small>{id ? 'kualitas' : 'quality'}</small></div><p>{id ? 'Konsistensi, sumber, kontradiksi, dan cakupan outcome.' : 'Consistency, source traceability, contradiction handling, and outcome coverage.'}</p></section>
-      <AreaTrendChart eyebrow={id ? 'Kurva pembelajaran' : 'Learning curve'} title={id ? 'Intelligence proyek' : 'Project intelligence'} data={memoryTrend} period={period} onPeriodChange={setPeriod} valueLabel={id ? 'Kualitas' : 'Quality'} formatValue={(value) => `${Math.round(value)}%`} footer="v2.2 · local memory" tone="purple" language={language} curve="soft" />
-      <section className="scorecard"><header><span>{id ? 'Evaluasi' : 'Evaluation'}</span><strong>{id ? 'Scorecard agent' : 'Agent scorecard'}</strong></header>{[[id ? 'Penalaran' : 'Reasoning',91],[id ? 'Akurasi' : 'Accuracy',78],[id ? 'Memori' : 'Memory',86],[id ? 'Kegunaan' : 'Usefulness',89]].map(([label,value], index) => <div key={label as string}><span>{label}</span><strong>{value}%</strong><i><em style={{ width: `${value}%` }} /></i></div>)}</section>
-    </div>
-  );
-}
-
-function MapsView({ language }: { language: AppLanguage }) {
-  const id = language === 'id';
-  const [selected, setSelected] = useState(0);
-  const [radius, setRadius] = useState(10);
-  const places = [['Restaurant A','86','4.2 · 148 reviews'],['Restaurant B','78','4.4 · 96 reviews'],['Restaurant C','71','4.1 · 63 reviews']];
-  return (
-    <div className="maps-tool-layout fluid-maps-layout">
-      <section className="real-map-placeholder is-photo-map">
-        <img className="map-demo-image" src={`${import.meta.env.BASE_URL}assets/maps/demo-map.png`} alt={id ? 'Preview peta area target' : 'Target area map preview'} />
-        <div className="map-radius-ring" style={{ width: `${Math.min(300, 72 + radius * 4.3)}px`, height: `${Math.min(300, 72 + radius * 4.3)}px` }} />
-        {[0,1,2].map((index) => <button key={index} onClick={() => setSelected(index)} className={`map-pin p${index + 1} ${selected === index ? 'is-selected' : ''}`}>{index + 1}</button>)}
-        <div className="map-search"><Search size={15} /><span>{id ? `Restoran sekitar Bogor · ${radius} km` : `Restaurants around Bogor · ${radius} km`}</span></div>
-        <div className="map-radius-switcher">{[1,5,10,25,50].map((value) => <button key={value} className={radius === value ? 'is-active' : ''} onClick={() => setRadius(value)}>{value} km</button>)}</div>
-        <div className="map-status"><strong>{id ? '3 target berkualitas' : '3 qualified targets'}</strong><small>{id ? 'Peta demo visual · adapter live menyusul.' : 'Visual map demo · live adapter later.'}</small></div>
-      </section>
-      <aside className="map-results clean-list"><header><span>{id ? 'Tempat terurut' : 'Ranked places'}</span><strong>{id ? 'Peluang terbaik dulu' : 'Best opportunity first'}</strong></header>{places.map(([name,score,detail], index) => <button key={name} className={selected === index ? 'is-selected' : ''} onClick={() => setSelected(index)}><span className="result-rank">{index+1}</span><div><strong>{name}</strong><small>{detail}</small></div><em>{score}</em></button>)}</aside>
-    </div>
-  );
-}
-
-const developmentCopy: Record<string, { en: [string,string]; id: [string,string] }> = {
-  'agent-lab': { en: ['Agents develop here before production', 'Role, data, memory, findings, evaluation, version, and promotion gate remain visible.'], id: ['Agent dikembangkan di sini sebelum production', 'Role, data, memori, temuan, evaluasi, versi, dan promotion gate tetap terlihat.'] },
-  'training-progress': { en: ['Training progress must be visible', 'Compare learning curves instead of trusting a percentage alone.'], id: ['Progres training harus terlihat', 'Bandingkan kurva pembelajaran, bukan hanya satu angka persentase.'] },
-  findings: { en: ['What did each agent discover?', 'Challenge, compare, and approve findings before shared memory.'], id: ['Apa yang ditemukan setiap agent?', 'Uji, bandingkan, dan setujui temuan sebelum masuk memori bersama.'] },
-  evaluation: { en: ['Evaluate the whole intelligence profile', 'Reasoning, accuracy, memory, usefulness, and errors are reviewed together.'], id: ['Evaluasi seluruh profil intelligence', 'Penalaran, akurasi, memori, kegunaan, dan error ditinjau bersama.'] },
-  versions: { en: ['Every important change has a version', 'Instructions, data access, memory, and behavior can be compared and restored.'], id: ['Setiap perubahan penting punya versi', 'Instruksi, akses data, memori, dan perilaku dapat dibandingkan serta dipulihkan.'] },
-  'promotion-gate': { en: ['Human approval protects production', 'Agents cannot promote themselves or silently change the shared system.'], id: ['Persetujuan manusia melindungi production', 'Agent tidak dapat mempromosikan diri atau mengubah sistem diam-diam.'] },
-};
-
-function DevelopmentView({ toolId, language }: { toolId: ToolId; language: AppLanguage }) {
-  const id = language === 'id';
-  const copy = developmentCopy[toolId]?.[language] ?? developmentCopy['agent-lab'][language];
-  const [stage, setStage] = useState(0);
-  const [trainingPeriod, setTrainingPeriod] = useState<ChartPeriod>('90D');
-  if (toolId === 'training-progress') {
-    return (
-      <div className="tool-view-stack insight-view-stack">
-        <MetricDeck items={[
-          { id: 'dev', label: 'Development', value: '3', detail: id ? 'agent aktif' : 'active agents', status: id ? 'Demo' : 'Demo' },
-          { id: 'testing', label: 'Testing', value: '1', detail: id ? 'siap evaluasi' : 'ready for evaluation', status: id ? 'Demo' : 'Demo', tone: 'blue' },
-          { id: 'review', label: 'Review', value: '0', detail: id ? 'menunggu human gate' : 'waiting human gate', status: id ? 'Demo' : 'Demo', tone: 'yellow' },
-          { id: 'production', label: 'Production', value: '1', detail: id ? 'agent disetujui' : 'approved agent', status: id ? 'Demo' : 'Demo', tone: 'green' },
-        ]} />
-        <AreaTrendChart eyebrow={id ? 'Readiness agent' : 'Agent readiness'} title={id ? 'Progres pembelajaran' : 'Learning progress'} data={series(trainingPeriod,[42,48,53,61,68,76,86],undefined,[id ? 'Prompt dasar dibuat.' : 'Base prompt created.',id ? 'Data source ditambah.' : 'Data source added.',id ? 'Memory diuji.' : 'Memory tested.',id ? 'Hallucination challenge.' : 'Hallucination challenge.',id ? 'Feedback internal.' : 'Internal feedback.',id ? 'Evaluasi kedua.' : 'Second evaluation.',id ? 'Siap human review.' : 'Ready for human review.'])} period={trainingPeriod} onPeriodChange={setTrainingPeriod} valueLabel="Readiness" formatValue={(value)=>`${value}%`} footer={id ? 'Demo evaluasi lokal' : 'Local evaluation demo'} tone="blue" language={language} curve="linear" />
-      </div>
-    );
-  }
-  return (
-    <div className="tool-view-stack">
-      <div className="pipeline-flow">{[[id ? 'Pengembangan' : 'Development','3'],['Testing','1'],['Review','0'],['Production','1']].map(([label,count], index) => <button key={label} className={stage === index ? 'is-active' : ''} onClick={() => setStage(index)}><span>0{index+1}</span><strong>{label}</strong><small>{count} agents</small>{index < 3 && <ArrowRight size={15} />}</button>)}</div>
-      <div className="agent-layout fluid-agent-layout">
-        <section className="agent-copy"><span className="tool-kicker">Development intelligence</span><h3>{copy[0]}</h3><p>{copy[1]}</p><button>{id ? 'Buka agent terpilih' : 'Open selected agent'} <ArrowRight size={14} /></button></section>
-        <section className="agent-cards clean-list">{[['NI','Nando Intelligence','86','Production'],['BI','Bagus Intelligence','67','Testing'],['FI','Finance Intelligence','48','Development'],['MI','Marketing Intelligence','39','Development']].map(([initials,name,score,status], index) => <article key={name}><span>{initials}</span><div><strong>{name}</strong><small>{status}</small><i><em style={{ width: `${score}%` }} /></i></div><b>{score}%</b></article>)}</section>
-      </div>
-    </div>
-  );
-}
-
-const workspaceCopy: Record<string, { en: [string,string]; id: [string,string] }> = {
-  projects: { en: ['Projects keep one objective and one memory', 'Each project can contain a main chat, research, pricing, outreach, and execution sub-chats.'], id: ['Proyek menjaga satu tujuan dan satu memori', 'Setiap proyek dapat memiliki chat utama, riset, pricing, outreach, dan sub-chat eksekusi.'] },
-  'sub-chats': { en: ['Split complex work without losing context', 'Sub-chats inherit approved project memory but keep their own focused discussion.'], id: ['Pisahkan pekerjaan kompleks tanpa kehilangan konteks', 'Sub-chat mewarisi memori proyek yang disetujui namun tetap fokus.'] },
-  'decision-room': { en: ['Humans and agents discuss one decision', 'Mention a person or agent, attach evidence, and require approval before action.'], id: ['Manusia dan agent membahas satu keputusan', 'Mention orang atau agent, lampirkan bukti, dan wajibkan approval.'] },
-  'shared-memory': { en: ['Only approved context becomes shared', 'Private notes and agent findings stay separate until a human promotes them.'], id: ['Hanya konteks yang disetujui menjadi shared', 'Catatan pribadi dan temuan agent tetap terpisah sampai dipromosikan manusia.'] },
-  tasks: { en: ['Turn decisions into measurable actions', 'Tasks saved from chat appear on this device. Set a date to show them in Calendar.'], id: ['Ubah keputusan menjadi aksi terukur', 'Tugas dari chat tersimpan di perangkat ini. Pilih tanggal agar tampil di Kalender.'] },
-};
-
 function WorkspaceTaskList({ language }: { language: AppLanguage }) {
   const id = language === 'id';
-  const { tasks, toggleTask, scheduleTask, storageError } = useDecisionTasks();
+  const { tasks, toggleTask, scheduleTask, storageError, addTask } = useDecisionTasks();
   return (
     <section className="workspace-folder-list clean-list workspace-task-list">
       <header>
@@ -487,55 +301,15 @@ function WorkspaceTaskList({ language }: { language: AppLanguage }) {
             onChange={(event) => scheduleTask(task.id, event.target.value)} />
         </article>
       ))}
-      {!tasks.length && <p className="task-tool-empty">{id ? 'Tugas yang kamu simpan dari chat akan muncul di sini.' : 'Tasks you save from chat appear here.'}</p>}
+      {!tasks.length && <div className="workspace-sample-tasks">
+        <p>{id ? 'Contoh agenda · pilih untuk menambah ke tugasmu' : 'Sample agenda · choose a task to add to your list'}</p>
+        {judgeSampleTasks(language).slice(0, 3).map(task =>
+          <article key={task.title}><div><strong>{task.title}</strong><small>{task.date} · {task.time}</small></div>
+            <button type="button" onClick={() => addTask(task.title, task.date, task.time)}>{id ? 'Tambah' : 'Add'}</button>
+          </article>)}
+      </div>}
       <TaskStorageNotice visible={storageError} language={language} />
     </section>
-  );
-}
-
-function WorkspaceView({ toolId, project, language }: { toolId: ToolId; project?: Project; language: AppLanguage }) {
-  const id = language === 'id';
-  const copy = workspaceCopy[toolId]?.[language] ?? workspaceCopy.projects[language];
-  const [selected, setSelected] = useState(0);
-  const folders = id ? ['Diskusi utama','Analisis peluang','Strategi kontak','Simulasi finance','Rencana eksekusi'] : ['Main discussion','Opportunity analysis','Contact strategy','Finance simulation','Execution plan'];
-  return (
-    <div className={`workspace-tool-layout fluid-workspace-layout${toolId === 'tasks' ? ' workspace-tasks-layout' : ''}`}>
-      <section className="workspace-project-card"><span className="tool-kicker">{id ? 'Proyek aktif' : 'Active project'}</span><h3>{project?.name ?? 'Opportunity Intelligence OS'}</h3><p>{copy[0]}</p><small>{copy[1]}</small><button>{id ? 'Buka proyek' : 'Open project'} <ArrowRight size={14} /></button></section>
-      {toolId === 'tasks' ? <WorkspaceTaskList language={language} /> : (
-        <section className="workspace-folder-list clean-list"><header><span>{id ? 'Struktur proyek' : 'Project structure'}</span><strong>Sub chats</strong></header>{folders.map((item,index) => <button key={item} className={selected === index ? 'is-selected' : ''} onClick={() => setSelected(index)}><span><MessageSquareMore size={15} /></span><div><strong>{item}</strong><small>{index === selected ? (id ? 'Aktif sekarang' : 'Active now') : (id ? 'Siap saat dibutuhkan' : 'Ready when needed')}</small></div><ArrowRight size={15} /></button>)}</section>
-      )}
-      <section className="workspace-memory-card"><BrainCircuit size={20} /><span>{id ? 'Memori proyek' : 'Project memory'}</span><strong>{project?.memory.currentFocus ?? (id ? 'UI chat-first dan contextual tools.' : 'Chat-first UI and contextual tools.')}</strong><small>{project?.memory.nextAction ?? (id ? 'Validasi aksi bernilai berikutnya.' : 'Validate the next useful action.')}</small></section>
-    </div>
-  );
-}
-
-const systemCopy: Record<string, { en: [string,string]; id: [string,string] }> = {
-  'data-sources': { en: ['Agent reads only approved sources', 'Raw data keeps source, timestamp, status, and access scope.'], id: ['Agent hanya membaca sumber yang disetujui', 'Data mentah menyimpan sumber, timestamp, status, dan scope akses.'] },
-  'api-ai': { en: ['Each intelligence can use its own provider', 'Provider, model, role, memory, and endpoint remain separate.'], id: ['Setiap intelligence dapat memakai provider sendiri', 'Provider, model, role, memori, dan endpoint tetap terpisah.'] },
-  integrations: { en: ['Connect external tools without exposing keys', 'Google Maps, Supabase, webhooks, and business APIs run through a server layer.'], id: ['Hubungkan tool eksternal tanpa membuka key', 'Google Maps, Supabase, webhook, dan API bisnis berjalan lewat server layer.'] },
-  usage: { en: ['Usage must be visible before it becomes expensive', 'Track model tokens, API requests, storage, scheduled jobs, and user limits.'], id: ['Penggunaan harus terlihat sebelum menjadi mahal', 'Lacak token model, request API, storage, scheduled job, dan batas user.'] },
-  settings: { en: ['System behavior stays under human control', 'Workspace, appearance, memory, notifications, privacy, and permissions.'], id: ['Perilaku sistem tetap di bawah kontrol manusia', 'Workspace, tampilan, memori, notifikasi, privasi, dan permission.'] },
-  trash: { en: ['Soft delete first, restore when needed', 'Hard delete requires permission, confirmation, and an audit record.'], id: ['Soft delete dahulu, restore saat dibutuhkan', 'Hard delete membutuhkan permission, konfirmasi, dan audit record.'] },
-};
-
-function SystemView({ toolId, language }: { toolId: ToolId; language: AppLanguage }) {
-  const id = language === 'id';
-  const copy = systemCopy[toolId]?.[language] ?? systemCopy['data-sources'][language];
-  const [connected, setConnected] = useState<Record<string, boolean>>({ observations: true });
-  const cards = [
-    ['market','Market & Currency Feed','860 records','Demo',Database],
-    ['news','Indonesia News & Regulation','312 records','Demo',Network],
-    ['observations','Internal Observations','148 records','Connected',BrainCircuit],
-    ['maps','Google Maps & Places','0 cached','Key required',MapPinned],
-  ] as const;
-  return (
-    <div className="tool-view-stack">
-      <section className="system-intro"><div><span className="tool-kicker">System intelligence</span><h3>{copy[0]}</h3><p>{copy[1]}</p></div><button>{id ? 'Konfigurasi' : 'Configure'} <Settings2 size={14} /></button></section>
-      <div className="system-source-list clean-list">{cards.map(([key,name,records,status,Icon], index) => {
-        const active = connected[key] ?? false;
-        return <button key={name} className={active ? 'is-connected' : ''} onClick={() => setConnected((current) => ({ ...current, [key]: !active }))}><span><Icon size={18} /></span><div><strong>{name}</strong><small>{records}</small></div><em>{active ? (id ? 'Terhubung' : 'Connected') : status}</em>{active ? <Wifi size={15} /> : <WifiOff size={15} />}</button>;
-      })}</div>
-    </div>
   );
 }
 
@@ -549,83 +323,97 @@ function GeneralView({ toolId, language, onContinue }: { toolId: ToolId; languag
   };
   const content = contentByTool[toolId];
   if (!content) return null;
-  return <section className="general-tool-card"><Sparkles size={22} /><div><span className="tool-kicker">General tool</span><h3>{content[0]}</h3><p>{content[1]}</p></div><button onClick={onContinue}>{id ? 'Lanjutkan' : 'Continue'} <ArrowRight size={14} /></button></section>;
+  return <section className="general-tool-card"><Sparkles size={22} /><div><span className="tool-kicker">General tool</span><h3>{content[0]}</h3><p>{content[1]}</p></div>{onContinue && <button onClick={onContinue}>{id ? 'Lanjutkan' : 'Continue'} <ArrowRight size={14} /></button>}</section>;
 }
 
 export function ToolBody({
   toolId,
   project,
-  language = 'en',
+  workspace,
+  language,
   questTab,
   experimentEntry,
   onQuestTabChange,
   onContinue,
+  onSettings,
+  onImproveDecision,
+  mapArea, mapSessionKey, isVisible,
+  chatPin,
+  onChatPinChange,
 }: {
   toolId: ToolId;
   project?: Project;
-  language?: AppLanguage;
+  workspace?: Pick<IntelligenceState, 'projects' | 'conversations'>;
+  language: AppLanguage;
   questTab?: AlgorithmTab;
   experimentEntry?: ExperimentEntry;
   onQuestTabChange?: (tab: AlgorithmTab) => void;
   onContinue?: () => void;
+  onSettings?: () => void;
+  onImproveDecision?: (prompt: string) => void;
+  mapArea?: string;
+  mapSessionKey?: string;
+  isVisible?: boolean;
+  chatPin?: MapChatPin;
+  onChatPinChange?: (pin: MapChatPin) => void;
 }) {
   switch (toolId) {
     case 'opportunity-board': return <OpportunityBoard language={language} />;
     case 'deep-analysis': return <DeepAnalysis language={language} />;
     case 'quest-lab': return <QuestLab language={language} activeTab={questTab} onTabChange={onQuestTabChange} experimentEntry={experimentEntry} />;
     case 'strategy': return <StrategyView language={language} />;
-    case 'finance': return <FinanceView language={language} />;
-    case 'marketing': return <MarketingView language={language} />;
+    case 'finance': return <OpportunityFinance language={language} />;
+    case 'marketing': return <OpportunityMarketing language={language} />;
     case 'calendar': return <WorkspaceCalendar language={language} />;
-    case 'memory': return <MemoryView language={language} />;
-    case 'maps': return <MapsView language={language} />;
-    case 'agent-lab':
-    case 'training-progress':
-    case 'findings':
-    case 'evaluation':
-    case 'versions':
-    case 'promotion-gate': return <DevelopmentView toolId={toolId} language={language} />;
-    case 'projects':
-    case 'sub-chats':
-    case 'decision-room':
-    case 'shared-memory':
-    case 'tasks': return <WorkspaceView toolId={toolId} project={project} language={language} />;
-    case 'data-sources':
-    case 'api-ai':
-    case 'integrations':
-    case 'usage':
-    case 'settings':
-    case 'trash': return <SystemView toolId={toolId} language={language} />;
-    default: return <GeneralView toolId={toolId} language={language} onContinue={onContinue} />;
+    case 'memory': return <DecisionReview language={language} onImprove={onImproveDecision} />;
+    case 'maps': return <OpportunityLocations sessionKey={mapSessionKey} isVisible={isVisible} key={mapArea} language={language} initialArea={mapArea} chatPin={chatPin} onChatPinChange={onChatPinChange} />;
+    case 'tasks': return <WorkspaceTaskList language={language} />;
+    default: return getToolGroup(toolId).id === 'general'
+      ? <GeneralView toolId={toolId} language={language} onContinue={onContinue} />
+      : <WorkspaceToolContent toolId={toolId} project={project} workspace={workspace} language={language} onSettings={onSettings} />;
   }
 }
 
-export function AdaptiveCanvas({ activeTool, expanded, project, language, onToggle, onOpenFullView }: AdaptiveCanvasProps) {
+export function AdaptiveCanvas({
+  activeTool, project, workspace, language, opportunityPlan, mapArea, mapSessionKey, isVisible, questTab, experimentEntry,
+  chatPin, onChatPinChange, onQuestTabChange, onSettings, onImproveDecision, onClose, onToolChange, onOpenFullView,
+}: AdaptiveCanvasProps) {
   if (activeTool === 'ask-anything') return null;
-  const tool = getTool(activeTool);
   const group = getToolGroup(activeTool);
+  const nested = group.id !== 'opportunity' && group.id !== 'general';
+  const groupName = groupLabel(group.id, language);
+  const title = nested ? groupName : toolLabel(activeTool, language);
+  const fullLabel = language === 'id' ? 'Buka tampilan lengkap' : 'Open full view';
+  const closeLabel = language === 'id' ? 'Tutup panel dan kembali ke chat' : 'Close panel and return to chat';
 
   return (
-    <section className={`adaptive-canvas tool-adaptive-canvas ${expanded ? 'is-expanded' : 'is-collapsed'}`}>
+    <section className="adaptive-canvas tool-adaptive-canvas is-expanded" aria-label={title}>
       <header className="canvas-header">
         <div className="canvas-title">
-                    <div><span className="eyebrow">{groupLabel(group.id, language)}</span><strong>{toolLabel(tool.id, language)}{project ? ` · ${project.name}` : ''}</strong></div>
+          <div><strong>{title}{project ? ` · ${project.name}` : ''}</strong>
+            {!nested && groupName !== title && <span className="eyebrow">{groupName}</span>}
+          </div>
         </div>
         <div className="canvas-header-actions">
-          <button className="canvas-open-button" onClick={() => onOpenFullView(activeTool)}><ExternalLink size={14} /> {language === 'id' ? 'Buka layar penuh' : 'Open full view'}</button>
-          <button className="icon-button canvas-toggle-button" onClick={onToggle} aria-label={expanded ? 'Minimize canvas' : 'Expand canvas'}>{expanded ? <Minus size={17} /> : <ChevronDown size={17} />}</button>
+          <button type="button" className="canvas-open-button" onClick={() => onOpenFullView(activeTool)} aria-label={fullLabel} title={fullLabel}>
+            <ExternalLink size={14} aria-hidden="true" />{language === 'id' ? 'Tampilan lengkap' : 'Full view'}
+          </button>
+          <button type="button" className="icon-button canvas-toggle-button" onClick={onClose} aria-label={closeLabel} title={closeLabel}><X size={17} aria-hidden="true" /></button>
         </div>
       </header>
 
-      {expanded ? (
-        <div key={activeTool} className="canvas-body tool-canvas-body">
-          <ToolBody toolId={activeTool} project={project} language={language} onContinue={() => onOpenFullView(activeTool)} />
-        </div>
-      ) : (
-        <button key="collapsed" className="collapsed-canvas-line" onClick={onToggle}>
-          <Sparkles size={14} /><span>{toolLabel(tool.id, language)} {language === 'id' ? 'aktif' : 'is active'}</span><ChevronDown size={15} />
-        </button>
-      )}
+      {nested && <nav className="inline-workspace-tabs" aria-label={groupName}>
+        {group.tools.map(({ id, icon: Icon }) => <button type="button" key={id} aria-current={id === activeTool ? 'page' : undefined}
+          onClick={() => { if (id !== activeTool) onToolChange(id); }}>
+          <Icon size={14} aria-hidden="true" />{toolLabel(id, language)}
+        </button>)}
+      </nav>}
+      <div key={activeTool} className="canvas-body tool-canvas-body">
+        {activeTool === 'opportunity-board' && opportunityPlan}
+        <ToolBody toolId={activeTool} project={project} workspace={workspace} language={language} questTab={questTab}
+          experimentEntry={experimentEntry} onQuestTabChange={onQuestTabChange} mapArea={mapArea} mapSessionKey={mapSessionKey} isVisible={isVisible} chatPin={chatPin} onChatPinChange={onChatPinChange}
+          onSettings={onSettings} onImproveDecision={onImproveDecision} />
+      </div>
     </section>
   );
 }

@@ -8,7 +8,7 @@ import type { AppLanguage, ToolId } from '../types';
 interface ExploreOverlayProps {
   language: AppLanguage;
   onClose: () => void;
-  onOpenTool: (toolId: ToolId, fullView?: boolean) => void;
+  onOpenTool: (toolId: ToolId) => void;
 }
 
 export function ExploreOverlay({ language, onClose, onOpenTool }: ExploreOverlayProps) {
@@ -34,7 +34,7 @@ export function ExploreOverlay({ language, onClose, onOpenTool }: ExploreOverlay
                   <div className="explore-tool-list">
                     {group.tools.map((tool) => {
                       const ToolIcon = tool.icon;
-                      return <motion.button key={tool.id} onClick={() => onOpenTool(tool.id, true)} whileHover={{ x: 4 }} whileTap={{ scale: 0.98 }} transition={popSpring}><ToolIcon size={15} /><span>{toolLabel(tool.id, language)}</span><small>{t(language, 'openDetail')}</small></motion.button>;
+                      return <motion.button key={tool.id} onClick={() => onOpenTool(tool.id)} whileHover={{ x: 4 }} whileTap={{ scale: 0.98 }} transition={popSpring}><ToolIcon size={15} /><span>{toolLabel(tool.id, language)}</span><small>{t(language, 'openDetail')}</small></motion.button>;
                     })}
                   </div>
                 </motion.article>

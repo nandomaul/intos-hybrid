@@ -1,12 +1,10 @@
 import type { ReactNode } from 'react';
 import {
-  Compass,
   MessageCircleMore,
   PanelLeftClose,
   PanelLeftOpen,
   Pin,
   Plus,
-  Search,
   Sparkles,
 } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -20,8 +18,6 @@ interface IconRailProps {
   language: AppLanguage;
   onPanelChange: (panel: PanelType) => void;
   onHome: () => void;
-  onExplore?: () => void;
-  exploreActive?: boolean;
   onNewChat: () => void;
   onProfile: () => void;
   userInitials: string;
@@ -34,8 +30,6 @@ export function IconRail({
   language,
   onPanelChange,
   onHome,
-  onExplore,
-  exploreActive,
   onNewChat,
   onProfile,
   userInitials,
@@ -44,9 +38,7 @@ export function IconRail({
 }: IconRailProps) {
   const indonesian = language === 'id';
   const historyLabel = indonesian ? 'Riwayat chat' : 'Chat history';
-  const searchLabel = indonesian ? 'Cari chat' : 'Search chats';
   const pinnedLabel = indonesian ? 'Chat disematkan' : 'Pinned chats';
-  const exploreLabel = indonesian ? 'Jelajahi alat' : 'Explore tools';
   const newChatLabel = indonesian ? 'Chat baru' : 'New chat';
   const panelToggleLabel = activePanel
     ? indonesian ? 'Tutup panel riwayat' : 'Close history panel'
@@ -54,7 +46,6 @@ export function IconRail({
   const NavigationIcon = activePanel ? PanelLeftClose : PanelLeftOpen;
   const panelItems = [
     { panel: 'library', label: historyLabel, icon: MessageCircleMore },
-    { panel: 'search', label: searchLabel, icon: Search },
     { panel: 'pinned', label: pinnedLabel, icon: Pin },
   ] as const;
 
@@ -100,18 +91,6 @@ export function IconRail({
             <Icon size={20} aria-hidden="true" />
           </motion.button>
         ))}
-        {onExplore && (
-          <motion.button
-            className={`rail-button ${exploreActive ? 'is-active' : ''}`}
-            aria-label={exploreLabel}
-            data-tooltip={exploreLabel}
-            aria-pressed={exploreActive}
-            onClick={onExplore}
-            whileTap={{ scale: .84 }}
-          >
-            <Compass size={20} aria-hidden="true" />
-          </motion.button>
-        )}
         {offlineControl}
       </div>
 

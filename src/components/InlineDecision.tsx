@@ -22,6 +22,7 @@ interface ResponseMetaProps {
 
 interface Props extends ResponseMetaProps {
   tasks: ReturnType<typeof useDecisionTasks>;
+  planOpen?: boolean;
 }
 
 const sourceLabels = {
@@ -77,7 +78,7 @@ export function ResponseMetadata({ message, user, language, thinking, cloudTarge
   </div>;
 }
 
-export function InlineDecision({ tasks, ...response }: Props) {
+export function InlineDecision({ tasks, planOpen, ...response }: Props) {
   const { message, user, language, thinking, onAction } = response;
   const reply = message.decision;
   if (!reply) return <ResponseMetadata {...response} />;
@@ -89,14 +90,16 @@ export function InlineDecision({ tasks, ...response }: Props) {
   return <div className="message-decision-panel">
     <ResponseMetadata {...response} />
     {user && <MessageTrendChart text={user.content} language={language} />}
-    <ActionCanvas kind={reply.panel} reply={reply} taskState={tasks} imageRef={localImage} language={language}
-      onExperiment={() => onAction('decision-experiment:' + message.id)}
-      onDiscuss={value => onAction('prompt:' + value)} />
     {canOpenMap && <div className="md-workspace">
       <button type="button" onClick={() => onAction('decision-map:' + message.id)}>
-        <GitFork size={15} aria-hidden="true" />{language === 'id' ? 'Buka peta keputusan' : 'Open decision map'}
+        <GitFork size={15} aria-hidden="true" />{planOpen
+          ? (language === 'id' ? 'Lihat rencana di atas' : 'View the plan above')
+          : (language === 'id' ? 'Bandingkan pilihan dan lihat rencana' : 'Compare options and see the plan')}
       </button>
     </div>}
+    <ActionCanvas kind={planOpen && reply.panel === 'opportunities' ? 'none' : reply.panel} reply={reply} taskState={tasks} imageRef={localImage} language={language}
+      onExperiment={() => onAction('decision-experiment:' + message.id)}
+      onDiscuss={value => onAction('prompt:' + value)} />
     {!!suggestions.length && <div className="md-suggestions">
       {suggestions.map(value => <button type="button" key={value} disabled={thinking} onClick={() => onAction('prompt:' + value)}>
         <span>{value}</span><ArrowUpRight size={14} aria-hidden="true" />

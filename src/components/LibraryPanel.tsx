@@ -16,7 +16,6 @@ import {
   X,
 } from 'lucide-react';
 import { t } from '../i18n';
-import { JUDGE_SAMPLE_IDS } from '../decision/judgeSamples';
 import type { AppLanguage, Conversation, Project } from '../types';
 import './chatHistory.css';
 
@@ -36,7 +35,6 @@ interface LibraryPanelProps {
   language: AppLanguage;
   projects: Project[];
   conversations: Conversation[];
-  judgeChats: Conversation[];
   activeConversationId: string;
   onClose: () => void;
   onNewChat: (projectId?: string) => void;
@@ -49,8 +47,6 @@ interface LibraryPanelProps {
   onSaveAsProject?: (conversationId: string) => void;
 }
 
-const demoProjectIds = new Set(['project-algorithm-radar', 'project-local-market', 'project-workflow-lab']);
-
 function menuPosition(button: HTMLButtonElement, width: number, height: number) {
   const rect = button.getBoundingClientRect();
   const left = Math.max(10, Math.min(rect.right - width, window.innerWidth - width - 10));
@@ -59,12 +55,15 @@ function menuPosition(button: HTMLButtonElement, width: number, height: number) 
   return { top, left };
 }
 
+function hasRealUserMessage(conversation: Conversation) {
+  return conversation.messages.some(message => message.role === 'user' && !message.sample);
+}
+
 export function LibraryPanel({
   panel,
   language,
   projects,
   conversations,
-  judgeChats,
   activeConversationId,
   onClose,
   onNewChat,
@@ -89,19 +88,17 @@ export function LibraryPanel({
   const clearSearchLabel = indonesian ? 'Kosongkan pencarian' : 'Clear search';
   const noHistory = indonesian ? 'Percakapanmu akan muncul di sini.' : 'Your conversations will appear here.';
   const panelLabel = panel === 'pinned' ? t(language, 'pinned') : panel === 'search' ? t(language, 'search') : historyLabel;
+  const heading = panel === 'library' ? (indonesian ? 'Ruang Kerja' : 'Workspace') : panelLabel;
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const searching = Boolean(normalizedQuery);
 
-  // A real message makes a thread part of history, even if it began in a demo conversation.
   const history = useMemo(() => conversations
     .filter(conversation => !conversation.archived && conversation.messages.some(message => message.role === 'user'))
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [conversations]);
+    .sort((a, b) => Number(hasRealUserMessage(b)) - Number(hasRealUserMessage(a)) ||
+      b.updatedAt.localeCompare(a.updatedAt)), [conversations]);
 
   const pinned = useMemo(() => history.filter(conversation => conversation.pinned), [history]);
-  const sampleIds = new Set(judgeChats.map(chat => chat.id));
-  const unpinnedSamples = judgeChats.filter(chat => !chat.pinned);
-  const recent = history.filter(conversation => !conversation.pinned && !sampleIds.has(conversation.id));
-  const userProjects = projects.filter(project => !demoProjectIds.has(project.id));
+  const recent = history.filter(conversation => !conversation.pinned);
 
   const results = useMemo(() => {
     const source = panel === 'pinned' ? pinned : history;
@@ -193,8 +190,8 @@ export function LibraryPanel({
             onSelectConversation(conversation.id);
           }}
         >
-          {prefix === 'judge' && <span className="history-sample-number" aria-hidden="true">{JUDGE_SAMPLE_IDS.findIndex(id => id === conversation.id) + 1}</span>}
           <span className="conversation-row-title">{conversation.title}</span>
+          {conversation.pinned && <Pin className="history-pin-icon" size={12} aria-hidden="true" />}
         </button>
 
         <button
@@ -276,11 +273,15 @@ export function LibraryPanel({
       aria-label={panelLabel}
     >
       <header className="panel-header history-header">
-        <h2>{panelLabel}</h2>
+        <div>{panel === 'library' && <span className="history-wordmark">Intelligence OS</span>}<h2>{heading}</h2></div>
         <button className="icon-button history-close" onClick={onClose} aria-label={closeLabel} data-history-tip={closeLabel}>
           <PanelLeftClose size={18} aria-hidden="true" />
         </button>
       </header>
+
+      {panel === 'library' && <button className="history-new-chat" type="button" onClick={() => onNewChat()}>
+        <Plus size={18} aria-hidden="true" />{t(language, 'newChat')}
+      </button>}
 
       <div className="panel-search history-search" role="search">
         <Search size={16} aria-hidden="true" />
@@ -305,24 +306,18 @@ export function LibraryPanel({
       <div className="panel-scroll history-scroll" onScroll={() => setFloatingMenu(null)}>
         {panel === 'library' && !searching && (
           <>
-            {unpinnedSamples.length > 0 && (
+            {recent.length > 0 && (
               <section className="history-section">
-                <h3>{indonesian ? 'Contoh untuk juri' : 'Judge examples'}</h3>
-                {conversationList(unpinnedSamples, 'judge')}
-              </section>
-            )}
-            {pinned.length > 0 && (
-              <section className="history-section">
-                <h3>{t(language, 'pinned')}</h3>
-                {conversationList(pinned, 'pinned')}
+                <h3>{t(language, 'recent')}</h3>
+                {conversationList(recent, 'recent')}
               </section>
             )}
 
-            {userProjects.length > 0 && (
+            {projects.length > 0 && (
               <section className="history-section">
                 <h3>{t(language, 'projects')}</h3>
                 <div className="history-project-list">
-                  {userProjects.map(project => {
+                  {projects.map(project => {
                     const expanded = expandedProjectId === project.id;
                     const instanceKey = `project-${project.id}`;
                     const projectMenuOpen = floatingMenu?.instanceKey === instanceKey;
@@ -337,6 +332,7 @@ export function LibraryPanel({
                           >
                             <Folder size={16} aria-hidden="true" />
                             <span className="conversation-row-title">{project.name}</span>
+                            <span className="history-project-count" aria-hidden="true">{projectChats.length}</span>
                             {expanded ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}
                           </button>
                           <button
@@ -362,10 +358,14 @@ export function LibraryPanel({
               </section>
             )}
 
-            {(recent.length > 0 || (pinned.length === 0 && !judgeChats.length)) && <section className="history-section">
-              <h3>{t(language, 'recent')}</h3>
-              {recent.length > 0 ? conversationList(recent, 'recent') : <p className="history-empty">{noHistory}</p>}
-            </section>}
+            {pinned.length > 0 && (
+              <section className="history-section">
+                <h3>{t(language, 'pinned')}</h3>
+                {conversationList(pinned, 'pinned')}
+              </section>
+            )}
+
+            {history.length === 0 && <p className="history-empty">{noHistory}</p>}
           </>
         )}
 

@@ -61,6 +61,32 @@
 .workspace-calendar .wc-today { margin-inline-start: 4px; padding: 6px 9px; border-color: var(--wc-line); font-size: 12px; }
 .workspace-calendar .wc-today[aria-pressed='true'] { color: var(--wc-accent); }
 
+.wc-agenda-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-self: start;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--wc-subtle);
+}
+.wc-agenda-sources button {
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--wc-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.wc-agenda-sources button[aria-pressed='true'] {
+  background: var(--wc-surface);
+  color: var(--wc-text);
+  font-weight: 650;
+  box-shadow: 0 1px 3px #1b201e15;
+}
+
 .wc-body,
 .wc-month-and-agenda {
   display: grid;
@@ -115,6 +141,30 @@
 .wc-task-row > time { flex: 0 0 auto; color: var(--wc-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .workspace-calendar .wc-edit { width: 30px; height: 30px; color: var(--wc-muted); }
 
+.wc-upcoming { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--wc-line); }
+.wc-upcoming h4 { margin: 0 0 5px; font-size: 12px; }
+.wc-upcoming ul { list-style: none; margin: 0; padding: 0; }
+.wc-upcoming button {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 40px;
+  padding: 4px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--wc-text);
+  font: inherit;
+  font-size: 12px;
+  text-align: start;
+  cursor: pointer;
+}
+.wc-upcoming button:hover { background: var(--wc-subtle); }
+.wc-upcoming time { color: var(--wc-muted); font-variant-numeric: tabular-nums; }
+.wc-upcoming span { overflow-wrap: anywhere; }
+
 .wc-schedule-head { flex-wrap: wrap; margin-bottom: 8px; }
 .wc-schedule-head svg { color: var(--wc-accent); }
 .wc-schedule-head strong { font-size: 12px; }
@@ -123,10 +173,11 @@
 .wc-time-row + .wc-time-row { border-top: 1px solid var(--wc-line); }
 .wc-time-row > :is(time, span) { padding: 6px 5px; text-align: center; background: var(--wc-subtle); color: var(--wc-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .wc-time-row > div { display: grid; align-content: start; gap: 3px; min-width: 0; border-inline-start: 1px solid var(--wc-line); padding: 3px; }
-.wc-time-row button { min-width: 0; padding: 5px 7px; border: 0; border-inline-start: 2px solid var(--wc-accent); border-radius: 5px; background: var(--wc-task-bg); color: var(--wc-text); cursor: pointer; font: inherit; font-size: 12px; text-align: start; overflow-wrap: anywhere; }
+.wc-time-row :is(button, .wc-example-event) { min-width: 0; padding: 5px 7px; border: 0; border-inline-start: 2px solid var(--wc-accent); border-radius: 5px; background: var(--wc-task-bg); color: var(--wc-text); font: inherit; font-size: 12px; text-align: start; overflow-wrap: anywhere; }
+.wc-time-row button { cursor: pointer; }
 .wc-time-row button:hover { border-inline-start-width: 4px; padding-inline-start: 5px; }
-.wc-time-row button[data-done='true'] { color: var(--wc-muted); text-decoration: line-through; }
-.wc-time-row button time { margin-inline-end: 4px; font-weight: 650; }
+.wc-time-row [data-done='true'] { color: var(--wc-muted); text-decoration: line-through; }
+.wc-time-row :is(button, .wc-example-event) time { margin-inline-end: 4px; font-weight: 650; }
 
 .wc-editor { display: grid; gap: 10px; }
 .wc-editor-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 9rem) minmax(0, 8rem); gap: 10px; }

@@ -115,3 +115,5 @@
   .lab-session-label { top: calc(60px + env(safe-area-inset-top)); }
   .app-shell.full-view-active .lab-session-label { top: 55px; display: none; }
 }
+
+.chat-mode-stage[hidden] { display: none !important; }

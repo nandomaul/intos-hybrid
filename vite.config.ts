@@ -10,7 +10,7 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5179,
       host: '127.0.0.1',
-      strictPort: true,
+      strictPort: false,
       proxy: questProxyTarget
         ? { '/api/v1': { target: questProxyTarget, changeOrigin: false } }
         : undefined,

@@ -1,5 +1,5 @@
 import { defaultQuestLabState } from './seed';
-import { demoLanguage, isDemoSession, workspaceStorage } from '../decision/workspaceStorage';
+import { isDemoSession, workspaceStorage } from '../decision/workspaceStorage';
 import type {
   DecisionAction,
   DecisionRecord,
@@ -20,17 +20,8 @@ function uid(prefix: string) {
 }
 
 function cloneDefaultState(): QuestLabState {
-  const state = JSON.parse(JSON.stringify(defaultQuestLabState)) as QuestLabState;
-  if (!isDemoSession) return state;
-  for (const board of Object.values(state.boards)) {
-    board.items = [];
-    board.boardStatus = 'EMPTY';
-    board.disclosure = demoLanguage === 'id'
-      ? 'Belum ada data untuk dianalisis pada sesi Labs ini.' : 'This Labs session has no data to analyze yet.';
-  }
-  state.selectedQuestId = null;
-  state.sources = [];
-  return state;
+  // The identical fictional boards can be explored offline in a disposable Labs tab.
+  return JSON.parse(JSON.stringify(defaultQuestLabState)) as QuestLabState;
 }
 
 function readQuestState(): QuestLabState {

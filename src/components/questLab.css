@@ -339,11 +339,11 @@
 .algorithm-memory-summary > div { min-height: 110px; padding: 18px; }
 .algorithm-memory-summary span { font-size: 8px; }
 .algorithm-memory-summary strong { font-size: 30px; }
-.algorithm-memory-list article { grid-template-columns: 112px minmax(0,1fr) 22px; padding: 16px; }
+.algorithm-memory-list article { grid-template-columns: 112px minmax(0,1fr); padding: 16px; }
 .algorithm-memory-list article > span { font-size: 8.5px; }
-.algorithm-memory-list article strong { font-size: 11.5px; }
-.algorithm-memory-list article p { font-size: 9.5px; }
-.algorithm-memory-list article small { font-size: 8px; }
+.algorithm-memory-list article strong { font-size: 14px; }
+.algorithm-memory-list article p { font-size: 12px; line-height: 1.5; }
+.algorithm-memory-list article small { font-size: 11px; }
 .algorithm-footer { font-size: 9px; }
 
 @media (max-width: 1280px) {
@@ -354,4 +354,11 @@
 @media (max-width: 900px) {
   .algorithm-platform-section { grid-template-columns: 1fr; }
   .algorithm-platforms { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+
+@media (max-width: 680px) {
+  .algorithm-memory-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .algorithm-memory-summary > div { min-height: 64px; padding: 10px 12px; }
+  .algorithm-memory-summary strong { font-size: 20px; }
+  .algorithm-memory-list article { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px; }
 }

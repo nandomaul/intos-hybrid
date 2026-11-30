@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowRight,
   Clock3,
@@ -43,6 +43,10 @@ interface ChatSurfaceProps {
   onAction: (actionId: string) => void;
   judgeChats: Conversation[];
   onOpenConversation: (conversationId: string) => void;
+  bogorSampleId?: string;
+  canvas?: ReactNode;
+  canvasScrollSignal: number;
+  visiblePlanId?: string;
 }
 
 export function ChatSurface({
@@ -59,6 +63,10 @@ export function ChatSurface({
   onAction,
   judgeChats,
   onOpenConversation,
+  bogorSampleId,
+  canvas,
+  canvasScrollSignal,
+  visiblePlanId,
 }: ChatSurfaceProps) {
   const tasks = useDecisionTasks();
   const cloudTarget = useMemo(() => {
@@ -80,6 +88,7 @@ export function ChatSurface({
   const lastUserId = latestUser?.id ?? lastMessage?.id;
   const previous = useRef<{ id: string; user?: string; signal: number; focus?: string } | null>(null);
   const itemToFocus = useRef<HTMLElement | null>(null);
+  const lastCanvasScroll = useRef<number | undefined>(undefined);
 
   useLayoutEffect(() => {
     const element = scrollRef.current;
@@ -87,6 +96,12 @@ export function ChatSurface({
     const prior = previous.current;
     previous.current = { id: conversation.id, user: lastUserId, signal: scrollToBottomSignal, focus: focusMessageId };
     const firstView = prior?.id !== conversation.id;
+    const newCanvas = lastCanvasScroll.current !== canvasScrollSignal;
+    lastCanvasScroll.current = canvasScrollSignal;
+    if (activeTool !== 'ask-anything' && (firstView || newCanvas) && !focusMessageId) {
+      element.scrollTo({ top: 0, behavior: 'instant' });
+      return;
+    }
     if (focusMessageId && (firstView || prior?.focus !== focusMessageId) && itemToFocus.current) {
       const target = itemToFocus.current;
       const bounds = target.getBoundingClientRect();
@@ -115,7 +130,7 @@ export function ChatSurface({
     } else if (firstView) {
       element.scrollTo({top:0,behavior:'instant'});
     }
-  }, [conversation.id, lastUserId, scrollToBottomSignal, focusMessageId]);
+  }, [conversation.id, lastUserId, activeTool, canvasScrollSignal, scrollToBottomSignal, focusMessageId]);
 
   useEffect(() => {
     if (!copyFeedback) return;
@@ -159,16 +174,19 @@ export function ChatSurface({
           } catch { /* Scroll position is optional. */ }
         }}
       >
-        <div key={conversation.id} className={`chat-inner ${conversation.mode !== 'general' ? 'has-canvas' : ''}`}>
-          {empty && (
-            <section className={`empty-chat-state${showExperimentActions ? ' experiment-home' : ''}`}>
+        <div key={conversation.id} className={`chat-inner${canvas ? ' has-canvas' : ''}`}>
+          {canvas}
+          {empty && !canvas && (
+            <section className="empty-chat-state experiment-home">
               <div className="greeting-media" onContextMenu={(event) => event.preventDefault()}>
                 <span className="greeting-media-fallback"><Sparkles size={20} /></span>
                 <video autoPlay muted loop playsInline preload="metadata" poster={`${import.meta.env.BASE_URL}assets/brand/logo-clean.png`} aria-hidden="true" onCanPlay={(event) => { const fallback = event.currentTarget.previousElementSibling as HTMLElement | null; if (fallback) fallback.style.opacity = '0'; }}>
                   <source src={`${import.meta.env.BASE_URL}assets/brand/hero-loop.mp4`} type="video/mp4" />
                 </video>
               </div>
-              <motion.h2 initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={appleSpring}>{greeting}, {userName}.</motion.h2>
+              <motion.h2 initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={appleSpring}>
+                {`${greeting}, ${userName}.`}
+              </motion.h2>
               {dueToday > 0 && <button type="button" className="chat-today" onClick={() => onAction('open-tasks')}>
                 <span>{t(language, 'today')}</span><span aria-hidden="true">·</span><span>{todayLabel}</span><ArrowRight size={14} aria-hidden="true" />
               </button>}
@@ -176,7 +194,7 @@ export function ChatSurface({
                 {judgeChats.length > 0 ? (
                   <section className="judge-examples" aria-labelledby="judge-examples-title">
                     <h3 id="judge-examples-title">{inIndonesian ? 'Pilih contoh untuk dicoba' : 'Choose an example to try'}</h3>
-                    <div className="starter-prompts">{judgeChats.map(chat => (
+                    <div className="starter-prompts">{judgeChats.slice(0, 3).map(chat => (
                       <button className="judge-example" type="button" key={chat.id} onClick={() => onOpenConversation(chat.id)}>
                         <span className="judge-example-number" aria-hidden="true">{JUDGE_SAMPLE_IDS.findIndex(id => id === chat.id) + 1}</span>
                         <span className="judge-example-copy"><strong>{chat.title}</strong><small>{judgeSampleDescription(chat.id, language)}</small></span>
@@ -187,9 +205,12 @@ export function ChatSurface({
                 ) : (
                   <>
                     <p className="empty-lead">{t(language, 'emptyLead')}</p>
-                    <div className="starter-prompts">{starterPrompts.map((prompt) => <button type="button" key={prompt} onClick={() => onAction(`prompt:${prompt}`)}>
+                    {showExperimentActions && <div className="starter-prompts">{starterPrompts.map((prompt, index) => <button type="button" key={prompt} onClick={() => {
+                      if (index === 0 && bogorSampleId) onOpenConversation(bogorSampleId);
+                      else onAction(`prompt:${prompt}`);
+                    }}>
                       <span>{prompt}</span><ArrowRight size={16} aria-hidden="true" />
-                    </button>)}</div>
+                    </button>)}</div>}
                   </>
                 )}
                 {showExperimentActions && !judgeChats.length && (
@@ -251,7 +272,7 @@ export function ChatSurface({
                       ) : null}
                       <div className="message-bubble"><p>{message.content}</p></div>
                       {message.role === 'assistant' && <InlineDecision
-                        message={message} tasks={tasks} cloudTarget={cloudTarget}
+                        message={message} tasks={tasks} cloudTarget={cloudTarget} planOpen={visiblePlanId === message.id}
                         user={message.replyTo ? userById.get(message.replyTo) : undefined} language={language} thinking={thinking}
                         onAction={onAction} onCopy={() => void copyResponse(message.id, message.content)}
                         copyFeedback={messageFeedback ? (messageFeedback.copied ? 'copied' : 'error') : undefined}

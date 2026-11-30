@@ -61,6 +61,8 @@
   color: var(--history-muted);
   font-size: 11px;
   font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: .08em;
 }
 
 .chat-history-panel .history-threads,
@@ -106,18 +108,39 @@
   font-size: 13px;
 }
 
-.history-sample-number {
-  display: grid;
+.history-pin-icon {
   flex: none;
-  width: 22px;
-  height: 22px;
-  place-items: center;
-  border: 1px solid rgba(255, 255, 255, .16);
-  border-radius: 7px;
-  color: #fff;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
+  color: var(--history-muted);
 }
+
+.history-wordmark {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--history-muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.history-new-chat {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  margin: 0 13px 10px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 9px;
+  color: #171719;
+  background: #f9f9fa;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 680;
+  cursor: pointer;
+}
+
+.history-new-chat:hover { background: #e2e2e5; }
 
 .chat-history-panel .conversation-row:focus-visible {
   outline-offset: -2px;
@@ -199,3 +222,5 @@
     opacity: .85;
   }
 }
+
+.history-project-count { margin-inline-start: auto; font-size: 11px; color: var(--history-muted); }

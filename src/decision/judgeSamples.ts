@@ -1,15 +1,16 @@
-import type { AppLanguage, Conversation, IntelligenceMode, MessageAction } from '../types';
+import { bogorReply } from './bogorOpportunities';
+import type { AppLanguage, Conversation, MessageAction } from '../types';
 import type { DecisionReply } from './chatRuntime';
 import { dateKey } from './taskStore';
 
-export const JUDGE_SAMPLE_IDS = ['labs-pricing', 'labs-experiment', 'labs-agenda'] as const;
+export const JUDGE_SAMPLE_IDS = ['labs-bogor', 'labs-pricing', 'labs-experiment', 'labs-agenda', 'labs-sales', 'labs-results'] as const;
 type SampleId = (typeof JUDGE_SAMPLE_IDS)[number];
 
 interface SampleScript {
   title: string;
   description: string;
   question: string;
-  reply: Pick<DecisionReply, 'panel' | 'text' | 'options' | 'evidence'>;
+  reply: Pick<DecisionReply, 'panel' | 'text' | 'options' | 'evidence' | 'recommendation'>;
   action?: MessageAction;
 }
 
@@ -20,6 +21,12 @@ const pricingNotes = {
 
 const scripts: Record<AppLanguage, Record<SampleId, SampleScript>> = {
   en: {
+    'labs-bogor': {
+      title: 'Find a business opportunity in Bogor',
+      description: 'Compare four ideas, pick one, and see how to test it.',
+      question: 'Fictional example: What business opportunities could I explore around Bogor with a small budget? Give me a recommendation and a way to test it.',
+      reply: bogorReply('en'),
+    },
     'labs-pricing': {
       title: 'Compare ad pricing',
       description: 'Turn a sales observation into a decision map.',
@@ -54,8 +61,32 @@ const scripts: Record<AppLanguage, Record<SampleId, SampleScript>> = {
       },
       action: { id: 'open-calendar', label: 'Open calendar', kind: 'primary' },
     },
+    'labs-sales': {
+      title: 'Chart weekly inquiries',
+      description: 'Turn a few numbers into a chart in chat.',
+      question: 'Chart fictional inquiries: Monday 12, Tuesday 18, Wednesday 15, Thursday 24, Friday 20.',
+      reply: {
+        panel: 'none',
+        text: 'Thursday has the most inquiries at 24. Compare the daily counts in the chart.',
+      },
+    },
+    'labs-results': {
+      title: 'Review the A/B results',
+      description: 'Explain whether the example meets the preset rule.',
+      question: 'Fictional outcome: A received 12 qualified inquiries from 200 visits. B received 18 from 200. Is that enough to meet our threshold of 2 percentage points and 200 visits per variant?',
+      reply: {
+        panel: 'none',
+        text: 'A reached 6% and B reached 9%, a lift of 3 percentage points. Both variants reached 200 visits. That meets the preset rule for adopting B in this example. Record the reasoning and monitor inquiry quality after rollout.',
+      },
+    },
   },
   id: {
+    'labs-bogor': {
+      title: 'Cari peluang usaha di Bogor',
+      description: 'Bandingkan empat ide, pilih satu, lalu lihat cara mengujinya.',
+      question: 'Contoh fiktif: Peluang usaha apa yang bisa aku coba di Bogor dengan modal kecil? Beri rekomendasi dan cara mengujinya.',
+      reply: bogorReply('id'),
+    },
     'labs-pricing': {
       title: 'Bandingkan harga di iklan',
       description: 'Ubah catatan penjualan menjadi peta keputusan.',
@@ -90,6 +121,24 @@ const scripts: Record<AppLanguage, Record<SampleId, SampleScript>> = {
       },
       action: { id: 'open-calendar', label: 'Buka kalender', kind: 'primary' },
     },
+    'labs-sales': {
+      title: 'Buat grafik prospek mingguan',
+      description: 'Ubah beberapa angka menjadi grafik di chat.',
+      question: 'Buat grafik jumlah prospek fiktif: Senin 12, Selasa 18, Rabu 15, Kamis 24, Jumat 20.',
+      reply: {
+        panel: 'none',
+        text: 'Kamis punya jumlah prospek terbanyak, yaitu 24. Bandingkan angkanya per hari di grafik.',
+      },
+    },
+    'labs-results': {
+      title: 'Tinjau hasil uji A/B',
+      description: 'Cek hasil contoh terhadap aturan yang sudah ditetapkan.',
+      question: 'Hasil fiktif: A mendapat 12 prospek yang memenuhi syarat dari 200 kunjungan. B mendapat 18 dari 200. Apakah hasil ini melampaui ambang 2 poin persentase dengan minimal 200 kunjungan tiap varian?',
+      reply: {
+        panel: 'none',
+        text: 'A mencapai 6% dan B 9%, selisih 3 poin persentase. Kedua varian mencapai 200 kunjungan. Dalam contoh ini, hasilnya memenuhi aturan untuk memilih B. Simpan alasannya dan pantau kualitas prospek setelah perubahan diterapkan.',
+      },
+    },
   },
 };
 
@@ -104,14 +153,13 @@ export function judgeSampleDescription(id: string, language: AppLanguage) {
 export function judgeSampleConversations(language: AppLanguage, now = Date.now()): Conversation[] {
   return JUDGE_SAMPLE_IDS.map((id, index) => {
     const { title, question, reply, action } = scripts[language][id];
-    const mode: IntelligenceMode = id === 'labs-agenda' ? 'workspace' : 'opportunity';
     const updatedAt = new Date(now - index * 60_000).toISOString();
     const userId = `${id}-question`;
 
     return {
-      id, title, mode, updatedAt,
-      activeTool: mode === 'workspace' ? 'projects' : 'opportunity-board',
-      unreadCount: 0, pinned: false,
+      id, title, mode: 'general', updatedAt,
+      activeTool: 'ask-anything',
+      unreadCount: 0, pinned: true,
       messages: [
         { id: userId, role: 'user', content: question, createdAt: updatedAt, sample: true },
         {
@@ -143,13 +191,17 @@ export function translateJudgeSamples(conversations: Conversation[], language: A
 export function judgeSampleTasks(language: AppLanguage, now = new Date()) {
   const tomorrow = new Date(now);
   tomorrow.setDate(tomorrow.getDate() + 1);
+  const reviewDay = new Date(now);
+  reviewDay.setDate(reviewDay.getDate() + 4);
   const titles = language === 'id'
-    ? ['Siapkan dua versi iklan', 'Periksa pencatatan di formulir prospek', 'Cek data awal kunjungan dan prospek']
-    : ['Prepare both ad variants', 'Check tracking on the inquiry form', 'Check the first visit and inquiry records'];
+    ? ['Siapkan dua versi iklan', 'Periksa pencatatan di formulir prospek', 'Tetapkan ambang kelulusan uji A/B', 'Cek data awal kunjungan dan prospek', 'Tinjau hasil dan catat keputusan']
+    : ['Prepare both ad variants', 'Check tracking on the inquiry form', 'Set the A/B test pass threshold', 'Check the first visit and inquiry records', 'Review the results and record a decision'];
 
   return [
     { title: titles[0], date: dateKey(now), time: '09:00' },
     { title: titles[1], date: dateKey(now), time: '13:30' },
-    { title: titles[2], date: dateKey(tomorrow), time: '10:00' },
+    { title: titles[2], date: dateKey(now), time: '15:00' },
+    { title: titles[3], date: dateKey(tomorrow), time: '10:00' },
+    { title: titles[4], date: dateKey(reviewDay), time: '14:00' },
   ];
 }

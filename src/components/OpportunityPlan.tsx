@@ -1,21 +1,21 @@
-import { useEffect, useId, useState } from 'react';
-import { ArrowDownRight, Check, FlaskConical, Plus, Route, Star } from 'lucide-react';
+import { useId, useState } from 'react';
+import { Check, FlaskConical, Plus, Route, Star } from 'lucide-react';
 import type { DecisionTask } from '../decision/taskStore';
 import { workspaceStorage } from '../decision/workspaceStorage';
+import type { DecisionReply } from '../decision/chatRuntime';
 import type { AppLanguage, ChatMessage, Conversation } from '../types';
 import './opportunityPlan.css';
 
-export interface OpportunityPlanOption {
-  title: string;
-  detail: string;
-  action: string;
-}
+export type OpportunityPlanOption = NonNullable<DecisionReply['options']>[number];
 
 export interface OpportunityPlanSource {
   id: string;
   conversationId: string;
   question: string;
   evidence?: string;
+  sample?: boolean;
+  recommendation?: number;
+  summary: string;
   options: OpportunityPlanOption[];
 }
 
@@ -36,14 +36,17 @@ export function opportunityPlanSources(conversation?: Conversation): Opportunity
     if (!question?.message.content.trim()) continue;
 
     const options: OpportunityPlanOption[] = [];
-    for (const option of Array.isArray(reply.options) ? reply.options : []) {
+    let recommendation: number | undefined;
+    for (const [optionIndex, option] of (Array.isArray(reply.options) ? reply.options : []).entries()) {
       if (!option || typeof option.title !== 'string' || !/\p{L}/u.test(option.title) ||
           typeof option.action !== 'string' || !/\p{L}/u.test(option.action) ||
           typeof option.detail !== 'string') continue;
       const action = option.action.trim();
       if (options.some(entry => entry.action === action)) continue;
-      options.push({ title: option.title.trim(), detail: option.detail.trim(), action });
-      if (options.length === 3) break;
+      if (optionIndex === reply.recommendation) recommendation = options.length;
+      const { location, risk, testRule, followup } = option;
+      options.push({ title: option.title.trim(), detail: option.detail.trim(), action, location, risk, testRule, followup });
+      if (options.length === 4) break;
     }
     if (!options.length) continue;
 
@@ -52,9 +55,12 @@ export function opportunityPlanSources(conversation?: Conversation): Opportunity
       record.index <= question.index && record.message.content.includes(quote)) ? quote : undefined;
     sources.push({
       id: message.id,
+      sample: !!question.message.sample,
       conversationId: conversation.id,
       question: question.message.content.trim(),
       evidence,
+      recommendation,
+      summary: reply.text || message.content,
       options,
     });
   }
@@ -67,13 +73,12 @@ interface PlanPreference {
 }
 
 const sessionPreferences = new Map<string, PlanPreference>();
-const defaultPreference: PlanPreference = { focused: 0, priority: null };
 
 function preferenceKey(source: OpportunityPlanSource) {
   return 'intos.decision.plan.v1.' + JSON.stringify([source.conversationId, source.id]);
 }
 
-function readPreference(key: string): PlanPreference {
+function readPreference(key: string, startingIndex: number): PlanPreference {
   const inMemory = sessionPreferences.get(key);
   if (inMemory) return inMemory;
   try {
@@ -82,7 +87,7 @@ function readPreference(key: string): PlanPreference {
       return { focused: saved.focused, priority: saved.priority };
     }
   } catch { /* A malformed or unavailable record can safely start with the first option. */ }
-  return defaultPreference;
+  return { focused: startingIndex, priority: null };
 }
 
 function questionLabel(question: string) {
@@ -91,7 +96,10 @@ function questionLabel(question: string) {
 
 const copy = {
   id: {
-    title: 'Peta keputusan', empty: 'Buat peta dari kartu peluang atau eksperimen di chat.',
+    title: 'Pilihan dan rencana aksi', empty: 'Lihat rekomendasi, risiko, dan cara menguji satu peluang.',
+    example: 'Lihat contoh peluang Bogor', mindmap: 'Peta pilihan', roadmap: 'Rencana aksi', recommendation: 'Saran awal',
+    fit: 'Mengapa layak dicoba', risk: 'Risiko utama', rule: 'Kapan lanjut atau ubah', later: 'Jika uji berhasil',
+    missingRule: 'Tentukan batas keberhasilan sebelum mulai. Risiko gagal masih perlu diukur.', map: 'Lihat lokasi',
     select: 'Pertanyaan dari chat', question: 'Pertanyaan', options: 'Pilihan',
     evidence: 'Catatan dari chat', next: 'Langkah berikutnya', task: 'Tambah ke tugas',
     added: 'Ada di daftar tugas', viewTasks: 'Buka daftar tugas',
@@ -100,7 +108,10 @@ const copy = {
     storageError: 'Pilihan belum tersimpan di browser.',
   },
   en: {
-    title: 'Decision map', empty: 'Build a map from an opportunity or experiment card in chat.',
+    title: 'Options and action plan', empty: 'See a recommendation, the main risk, and how to test an idea.',
+    example: 'View the Bogor example', mindmap: 'Option map', roadmap: 'Action plan', recommendation: 'Suggested starting point',
+    fit: 'Why it fits', risk: 'Main risk', rule: 'When to continue or revise', later: 'If the test succeeds',
+    missingRule: 'Set a success threshold before starting. Failure risk still needs evidence.', map: 'View location',
     select: 'Question from chat', question: 'Question', options: 'Options',
     evidence: 'Note from chat', next: 'Next action', task: 'Add to tasks',
     added: 'Already in tasks', viewTasks: 'View task list',
@@ -116,42 +127,47 @@ type PlanActions = {
   onAddTask: (title: string) => string | null;
   onExperiment: (source: OpportunityPlanSource, option: OpportunityPlanOption) => void;
   onViewTasks?: () => void;
+  onViewLocation?: (location: string) => void;
+  canViewLocation?: (location: string) => boolean;
 };
 
 interface OpportunityPlanProps extends PlanActions {
   sources: readonly OpportunityPlanSource[];
   preferredSourceId?: string;
+  onSelectSource: (id: string) => void;
 }
 
-export function OpportunityPlan({ sources, preferredSourceId, ...actions }: OpportunityPlanProps) {
+export function OpportunityPlan({ sources, preferredSourceId, onSelectSource, ...actions }: OpportunityPlanProps) {
   const labels = copy[actions.language];
   const titleId = useId();
-  const [sourceId, setSourceId] = useState(preferredSourceId);
-  useEffect(() => setSourceId(preferredSourceId), [preferredSourceId]);
-  const source = sources.find(entry => entry.id === sourceId) ?? sources[0];
+  const source = sources.find(entry => entry.id === preferredSourceId) ?? sources[0];
 
   return <section className="opportunity-plan" aria-labelledby={titleId}>
     <header className="opportunity-plan__header">
       <h2 id={titleId}><Route size={18} aria-hidden="true" />{labels.title}</h2>
+      {source?.sample && <small>{actions.language === 'id' ? 'Contoh fiktif' : 'Fictional example'}</small>}
       {sources.length > 1 && <select aria-label={labels.select} value={source?.id ?? ''}
-        onChange={event => setSourceId(event.target.value)}>
+        onChange={event => onSelectSource(event.target.value)}>
         {sources.map(entry => <option key={entry.id} value={entry.id}>
           {questionLabel(entry.question).slice(0, 100)}
         </option>)}
       </select>}
     </header>
     {source ? <PlanBranches key={preferenceKey(source)} source={source} {...actions} />
-      : <p className="opportunity-plan__empty">{labels.empty}</p>}
+      : <div className="opportunity-plan__empty">
+        <p>{labels.empty}</p>
+      </div>}
   </section>;
 }
 
-function PlanBranches({ source, tasks, language, onAddTask, onExperiment, onViewTasks }: PlanActions & { source: OpportunityPlanSource }) {
+function PlanBranches({ source, tasks, language, onAddTask, onExperiment, onViewTasks, onViewLocation, canViewLocation }: PlanActions & { source: OpportunityPlanSource }) {
   const labels = copy[language];
   const key = preferenceKey(source);
   const detailId = useId();
-  const [preference, setPreference] = useState(() => readPreference(key));
+  const [preference, setPreference] = useState(() => readPreference(key, source.recommendation ?? 0));
   const [storageError, setStorageError] = useState(false);
   const [taskError, setTaskError] = useState(false);
+  const [view, setView] = useState<'mindmap' | 'roadmap'>('mindmap');
   const selectedIndex = source.options[preference.focused] ? preference.focused : 0;
   const selected = source.options[selectedIndex];
   const prioritized = selectedIndex === preference.priority;
@@ -170,18 +186,28 @@ function PlanBranches({ source, tasks, language, onAddTask, onExperiment, onView
   }
 
   return <>
-    <div className="opportunity-plan__map">
-      <div className="opportunity-plan__question">
+    <div className="opportunity-plan__summary">
+      {source.recommendation !== undefined && source.options[source.recommendation] && <strong>
+        {labels.recommendation} · {source.options[source.recommendation].title}
+      </strong>}
+      <p>{source.summary}</p>
+    </div>
+    <div className="opportunity-plan__switch">
+      <button type="button" aria-pressed={view === 'mindmap'} onClick={() => setView('mindmap')}>{labels.mindmap}</button>
+      <button type="button" aria-pressed={view === 'roadmap'} onClick={() => setView('roadmap')}>{labels.roadmap}</button>
+    </div>
+    <div className={`opportunity-plan__map is-${view}`}>
+      {view === 'mindmap' && <div className="opportunity-plan__question">
         <span>{labels.question}</span>
         <h3>{questionLabel(source.question)}</h3>
-      </div>
+      </div>}
       <ul className="opportunity-plan__options" aria-label={labels.options}>
         {source.options.map((option, index) => <li key={option.action}>
           <button type="button" aria-pressed={index === selectedIndex} aria-controls={detailId} onClick={() => {
             setTaskError(false);
             savePreference({ ...preference, focused: index });
           }}>
-            <span>{option.title}</span>
+            <span>{option.title}{option.location && <small>{option.location}</small>}</span>
             {preference.priority === index && <Star size={14} fill="currentColor" role="img" aria-label={labels.priority} />}
           </button>
         </li>)}
@@ -190,16 +216,21 @@ function PlanBranches({ source, tasks, language, onAddTask, onExperiment, onView
     <section className="opportunity-plan__detail" id={detailId} aria-label={selected.title}>
       <div className="opportunity-plan__option">
         <h3>{selected.title}</h3>
-        {selected.detail && <p>{selected.detail}</p>}
-        {source.evidence && <details>
+        {selected.location && <p className="opportunity-plan__location">{selected.location}
+          {onViewLocation && canViewLocation?.(selected.location) && <button type="button" onClick={() => onViewLocation(selected.location!)}>{labels.map}</button>}
+        </p>}
+        {selected.detail && <><h4>{labels.fit}</h4><p>{selected.detail}</p></>}
+        {selected.risk && <><h4>{labels.risk}</h4><p>{selected.risk}</p></>}
+        {source.evidence && <details open>
           <summary>{labels.evidence}</summary>
           <blockquote>{source.evidence}</blockquote>
         </details>}
       </div>
-      <div className="opportunity-plan__action">
-        <span><ArrowDownRight size={14} aria-hidden="true" />{labels.next}</span>
-        <p>{selected.action}</p>
-      </div>
+      <ol className="opportunity-plan__roadmap">
+        <li><strong>{labels.next}</strong><p>{selected.action}</p></li>
+        <li><strong>{labels.rule}</strong><p>{selected.testRule || labels.missingRule}</p></li>
+        {view === 'roadmap' && selected.followup && <li><strong>{labels.later}</strong><p>{selected.followup}</p></li>}
+      </ol>
       <div className="opportunity-plan__buttons">
         <button type="button" className="opportunity-plan__task" disabled={savedTask && !onViewTasks} onClick={() => {
           if (savedTask) onViewTasks?.();

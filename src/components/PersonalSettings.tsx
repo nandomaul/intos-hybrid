@@ -1,9 +1,8 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
-import { Camera, Monitor, Moon, Sun, UserRound } from 'lucide-react';
-import type { AppearanceTheme, AppLanguage, UserPreferences } from '../types';
+import { Camera, UserRound } from 'lucide-react';
+import type { AppLanguage, UserPreferences } from '../types';
 import './personalSettings.css';
-import './darkAppearance.css';
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_CONTEXT = 700;
@@ -174,29 +173,12 @@ export function PersonalMemorySettings({ language, preferences, updatePreference
   </form>;
 }
 
-const themes = [
-  { value: 'light', en: 'Light', id: 'Terang', icon: Sun },
-  { value: 'dark', en: 'Dark', id: 'Gelap', icon: Moon },
-  { value: 'system', en: 'System', id: 'Sistem', icon: Monitor },
-] as const;
-
 export function AppearanceSettings({ language, preferences, updatePreferences }: SettingsProps) {
   const id = language === 'id';
-  const title = id ? 'Tema' : 'Theme';
   const compact = id ? 'Jarak rapat' : 'Compact spacing';
 
   return <section className="personal-settings">
     <h2>{id ? 'Tampilan' : 'Appearance'}</h2>
-    <fieldset className="appearance-theme-options">
-      <legend>{title}</legend>
-      <div>
-        {themes.map(({ value, icon: Icon, ...label }) => <label key={value}>
-          <input type="radio" name="appearance-theme" value={value} checked={(preferences.appearanceTheme ?? 'light') === value}
-            onChange={() => updatePreferences({ appearanceTheme: value })} />
-          <span><Icon aria-hidden="true" size={19} />{label[language]}</span>
-        </label>)}
-      </div>
-    </fieldset>
     <div className="settings-toggle-row">
       <div><strong>{compact}</strong><span>{id ? 'Kurangi jarak antar pesan di chat.' : 'Use less space between chat messages.'}</span></div>
       <button type="button" role="switch" aria-label={compact} aria-checked={preferences.compactMode}
@@ -204,20 +186,4 @@ export function AppearanceSettings({ language, preferences, updatePreferences }:
         onClick={() => updatePreferences({ compactMode: !preferences.compactMode })}><span /></button>
     </div>
   </section>;
-}
-
-export function useAppearanceTheme(choice: AppearanceTheme = 'light') {
-  useLayoutEffect(() => {
-    const system = matchMedia('(prefers-color-scheme: dark)');
-    const theme = document.documentElement;
-    const setTheme = () => {
-      theme.dataset.theme = (choice === 'dark' || (choice === 'system' && system.matches)) ? 'dark' : 'light';
-    };
-    setTheme();
-    if (choice === 'system') system.addEventListener('change', setTheme);
-    return () => {
-      system.removeEventListener('change', setTheme);
-      delete theme.dataset.theme;
-    };
-  }, [choice]);
 }

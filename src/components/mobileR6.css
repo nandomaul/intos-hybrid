@@ -1,0 +1,183 @@
+@media (max-width: 600px) {
+  /* Keep the composer in its own row, so it cannot cover the end of the chat. */
+  .chat-mode-stage {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .chat-mode-stage .chat-viewport {
+    min-height: 0;
+  }
+
+  .chat-mode-stage .chat-inner {
+    padding-bottom: 16px;
+  }
+
+  .chat-mode-stage .composer-dock.composer-clean {
+    position: relative;
+    transform: none;
+    padding-top: 4px;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+
+  .chat-mode-stage .composer-dock::before,
+  .chat-mode-stage .composer-keyboard-tip {
+    display: none;
+  }
+
+  .chat-mode-stage .composer-clean.composer-v4 .composer-shell textarea {
+    min-height: 32px;
+    padding-block: 2px 4px;
+    font-size: 16px;
+  }
+
+  .chat-mode-stage .chat-viewport .experiment-home {
+    justify-content: flex-start;
+    min-height: 0;
+    padding: 12px 0 8px;
+  }
+
+  .chat-mode-stage .chat-viewport .experiment-home .greeting-media {
+    width: 33px;
+    height: 33px;
+    margin-bottom: 8px;
+  }
+
+  .chat-mode-stage .experiment-home h2 {
+    font-size: clamp(22px, 6.8vw, 29px);
+    line-height: 1.18;
+    letter-spacing: -.045em;
+    text-wrap: balance;
+  }
+
+  .chat-mode-stage .chat-home-start {
+    margin-top: 14px;
+  }
+
+  .chat-mode-stage .chat-home-start .empty-lead {
+    margin-bottom: 6px;
+    color: #5b5d66;
+    font-size: 13px;
+    line-height: 1.42;
+  }
+
+  .chat-mode-stage .chat-home-start .starter-prompts button {
+    min-height: 44px;
+    gap: 8px;
+    padding-block: 6px;
+    font-size: 13px;
+  }
+
+  .chat-mode-stage .experiment-home-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 6px;
+    margin-top: 10px;
+  }
+
+  .chat-mode-stage .experiment-home-action {
+    min-height: 44px;
+    padding-inline: 4px;
+    color: #454750;
+    font-size: 12px;
+    text-align: center;
+    text-underline-offset: 3px;
+  }
+
+  .algorithm-shell,
+  .algorithm-shell .algorithm-view {
+    gap: 10px;
+  }
+
+  .algorithm-shell .algorithm-hero {
+    gap: 8px;
+  }
+
+  .algorithm-shell .algorithm-hero h3,
+  .algorithm-shell .algorithm-section-copy h3,
+  .algorithm-shell .algorithm-board-section > header h3 {
+    font-size: 19px;
+    line-height: 1.2;
+  }
+
+  .algorithm-shell .algorithm-demo-state {
+    min-height: 32px;
+  }
+
+  .algorithm-shell .algorithm-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .algorithm-shell .algorithm-tabs button {
+    min-height: 44px;
+    gap: 5px;
+    justify-content: flex-start;
+    padding-inline: 6px;
+    font-size: 11px;
+    line-height: 1.3;
+    text-align: start;
+    white-space: normal;
+  }
+
+  .algorithm-shell .algorithm-tabs svg {
+    flex: 0 0 14px;
+  }
+
+  .algorithm-shell .algorithm-platform-section,
+  .algorithm-shell .algorithm-board-section {
+    min-width: 0;
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .algorithm-shell .algorithm-section-copy {
+    padding: 0;
+  }
+
+  .algorithm-shell .algorithm-platforms {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .algorithm-shell .algorithm-platforms button {
+    grid-template-columns: 24px minmax(0, 1fr);
+    min-height: 44px;
+    gap: 4px;
+    padding: 5px;
+  }
+
+  .algorithm-shell .algorithm-platforms .algorithm-platform-mark {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    font-size: 8px;
+  }
+
+  .algorithm-shell .algorithm-platforms strong {
+    overflow: visible;
+    font-size: 11px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .algorithm-shell .algorithm-platforms small {
+    display: none;
+  }
+
+  .algorithm-shell .algorithm-detail {
+    min-height: 0;
+  }
+
+  .algorithm-shell :is(.algorithm-table-wrap, .algorithm-source-table-card) {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .context-picker-portal {
+    max-height: min(460px, 55dvh);
+    overflow-y: auto;
+  }
+}

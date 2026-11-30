@@ -1,3 +1,4 @@
+import type { ReplyLanguage } from './decision/replyLanguage';
 import type { DecisionReply, ResponseDepth } from './decision/chatRuntime';
 
 export type IntelligenceMode =
@@ -131,11 +132,13 @@ export interface UserPreferences {
   memoryEnabled: boolean;
   compactMode: boolean;
   language: AppLanguage;
+  replyLanguage?: ReplyLanguage;
   testingMode: boolean;
   responseDepth: ResponseDepth;
 }
 
 export interface IntelligenceState {
+  judgeSamplesVersion?: number;
   schemaVersion?: number;
   projects: Project[];
   conversations: Conversation[];

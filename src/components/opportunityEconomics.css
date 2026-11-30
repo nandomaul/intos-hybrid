@@ -1,0 +1,267 @@
+.opportunity-economics {
+  --economics-line: #e8e9ea;
+  --economics-muted: #62666e;
+  --economics-green: #276449;
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+  container: opportunity-economics / inline-size;
+}
+
+.opportunity-economics-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.opportunity-economics-heading h3,
+.opportunity-economics h4 {
+  margin: 0;
+  font-weight: 730;
+  letter-spacing: -.02em;
+}
+
+.opportunity-economics-heading h3 { font-size: 20px; }
+.opportunity-economics h4 { font-size: 15px; }
+.opportunity-economics-heading p {
+  margin: 4px 0 0;
+  color: var(--economics-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.opportunity-economics-heading > span {
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: #edf4ef;
+  color: #275841;
+  font-size: 11px;
+  font-weight: 620;
+}
+
+.opportunity-economics-controls {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.opportunity-economics-select {
+  display: grid;
+  min-width: 0;
+  width: min(100%, 305px);
+  gap: 4px;
+}
+
+.opportunity-economics-select label {
+  color: var(--economics-muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.opportunity-economics-select select {
+  width: 100%;
+  min-height: 42px;
+  padding: 5px 25px 5px 8px;
+  border: 1px solid #dfe1e3;
+  border-radius: 8px;
+  background: white;
+  color: #202125;
+  font-family: inherit;
+  font-size: 16px;
+}
+
+.opportunity-economics-scenarios {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 2px;
+  gap: 2px;
+  min-height: 42px;
+  border-radius: 9px;
+  background: #eff0f1;
+}
+
+.opportunity-economics-scenarios button {
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--economics-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 615;
+  cursor: pointer;
+}
+
+.opportunity-economics-scenarios button[aria-pressed=true] {
+  background: #fff;
+  color: #202125;
+  box-shadow: 0 1px 3px #14151a16;
+}
+
+.opportunity-economics-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.opportunity-economics-metrics > div,
+.opportunity-marketing-content > div {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--economics-line);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.opportunity-economics-metrics > .is-result { background: #edf4ef; }
+.opportunity-economics-metrics > .is-negative { background: #fbf1ef; }
+.opportunity-economics .is-result { color: var(--economics-green); }
+.opportunity-economics .is-negative { color: #95433e; }
+
+.opportunity-economics-metrics dt,
+.opportunity-economics-metrics .opportunity-economics-note {
+  color: var(--economics-muted);
+  font-size: 11px;
+  font-weight: 560;
+}
+
+.opportunity-economics-metrics dd {
+  margin: 5px 0 0;
+  font-size: clamp(16px, 3.1cqi, 24px);
+  font-weight: 720;
+  line-height: 1.2;
+  letter-spacing: -.03em;
+  overflow-wrap: anywhere;
+}
+
+.opportunity-economics-metrics dd.opportunity-economics-note {
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+
+.opportunity-economics-comparison {
+  display: grid;
+  gap: 5px;
+  border-radius: 10px;
+}
+
+.opportunity-economics-comparison > button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px 9px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: #f5f6f7;
+  color: #222327;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.opportunity-economics-comparison > button[aria-pressed=true] {
+  background: #edf3ef;
+  border-color: #cbded1;
+}
+
+.opportunity-economics-comparison > button:hover { border-color: #cbded1; }
+.opportunity-economics-comparison > button span { display: grid; gap: 2px; }
+.opportunity-economics-comparison > button small {
+  color: var(--economics-muted);
+  font-size: 11px;
+}
+
+.opportunity-marketing-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.opportunity-marketing-location {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--economics-muted);
+}
+
+.opportunity-marketing-plan dl {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+}
+
+.opportunity-marketing-plan dt { font-weight: 650; font-size: 12px; }
+.opportunity-marketing-plan dd {
+  margin: 3px 0 0;
+  color: var(--economics-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.opportunity-marketing-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 3px;
+  margin-top: 10px;
+  font-size: 12px;
+}
+
+.opportunity-marketing-step meter {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 11px;
+}
+
+.opportunity-marketing-step meter::-webkit-meter-bar {
+  border: 0;
+  border-radius: 5px;
+  background: #e9eeea;
+}
+
+.opportunity-marketing-step meter::-webkit-meter-optimum-value {
+  border-radius: 5px;
+  background: #508367;
+}
+
+.opportunity-marketing-step meter::-moz-meter-bar {
+  border-radius: 5px;
+  background: #508367;
+}
+
+.opportunity-marketing-funnel p {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 10px 0 0;
+  color: var(--economics-muted);
+  font-size: 12px;
+}
+
+.opportunity-marketing-funnel p strong {
+  color: var(--economics-green);
+  font-size: 21px;
+  line-height: 1.1;
+}
+
+@container opportunity-economics (max-width: 640px) {
+  .opportunity-economics-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .opportunity-marketing-content { grid-template-columns: minmax(0, 1fr); }
+}
+
+@container opportunity-economics (max-width: 400px) {
+  .opportunity-economics-heading h3 { font-size: 17px; }
+  .opportunity-economics-metrics > div { padding: 8px; }
+  .opportunity-economics-comparison > button { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; font-size: 12px; }
+  .opportunity-economics-comparison > button svg { display: none; }
+}

@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ChevronRight,
+  CircleHelp,
   Database,
   Languages,
   KeyRound,
@@ -15,10 +16,10 @@ import {
   X,
 } from 'lucide-react';
 import { ChatSurface } from './components/ChatSurface';
+import { AdaptiveCanvas } from './components/AdaptiveCanvas';
 import { Composer } from './components/Composer';
-import { ExploreOverlay } from './components/ExploreOverlay';
-import { JudgeTour, type JudgeTourSelection } from './components/JudgeTour';
-import { AppearanceSettings, PersonalMemorySettings, ProfileSettings, safeProfileAvatar, useAppearanceTheme } from './components/PersonalSettings';
+import { JudgeTour } from './components/JudgeTour';
+import { AppearanceSettings, PersonalMemorySettings, ProfileSettings, safeProfileAvatar } from './components/PersonalSettings';
 import type { ExperimentEntry } from './components/ExperimentDraftEditor';
 import { FluidDialog, type FluidDialogState } from './components/FluidDialog';
 import { FullView } from './components/FullView';
@@ -32,18 +33,23 @@ import { buildAppPath, parseAppPath, type QuestRouteTab } from './routing';
 import { useIntelligenceStore } from './hooks/useIntelligenceStore';
 import { saveSelectedQuestDraft } from './quest/service';
 import { answerDecision, type DecisionReply, type ResponseDepth } from './decision/chatRuntime';
+import { replyLanguages, isReplyLanguage, type ReplyLanguage } from './decision/replyLanguage';
+import { bogorAreas } from './decision/bogorOpportunities';
+import { mapChatReply, type MapChatPin } from './decision/mapChatContext';
 import { explicitTask } from './decision/conversation';
 import { makeExperimentEntry } from './decision/experimentSeed';
-import { JUDGE_SAMPLE_IDS, judgeSampleTasks } from './decision/judgeSamples';
+import { JUDGE_SAMPLE_IDS, judgeSampleConversations, judgeSampleTasks } from './decision/judgeSamples';
+import { getTool } from './data/toolCatalog';
 import { hasMessageTrend } from './decision/MessageTrendChart';
 import { useDecisionTasks } from './decision/taskStore';
 import { isDemoSession, workspaceStorage } from './decision/workspaceStorage';
-import { useOfflineReadiness } from './decision/offlineReadiness';
 import type { AppLanguage, AttachmentItem, ChatMessage, Conversation, ToolId } from './types';
 import './styles.css';
 import './fluidMotion.css';
 import './v26.css';
 import './workspaceNavigation.css';
+import './components/chatExperience.css';
+import './components/mobileR6.css';
 
 type PanelType = 'library' | 'search' | 'pinned' | null;
 const historyPanelKey = 'intos:history-panel';
@@ -55,7 +61,7 @@ function initialHistoryPanel(): PanelType {
   try { return workspaceStorage().getItem(historyPanelKey) === 'closed' ? null : 'library'; }
   catch { return 'library'; }
 }
-type SettingsSection = 'account' | 'appearance' | 'language' | 'memory' | 'integrations' | 'labs';
+type SettingsSection = 'account' | 'appearance' | 'language' | 'memory' | 'integrations' | 'labs' | 'about';
 
 interface ToastState {
   message: string;
@@ -66,6 +72,13 @@ interface ToastState {
 interface WorkspaceRouteContext {
   experimentEntry?: ExperimentEntry;
   preferredPlanId?: string;
+  mapArea?: string;
+}
+
+interface InlinePanel extends WorkspaceRouteContext {
+  conversationId: string;
+  toolId: ToolId;
+  tab?: QuestRouteTab;
 }
 
 function uid(prefix: string): string {
@@ -74,7 +87,7 @@ function uid(prefix: string): string {
 
 const customEndpoint = import.meta.env.VITE_AI_API_URL?.trim();
 
-async function askCustomEndpoint(endpoint: string, message: string, signal: AbortSignal, language: AppLanguage, responseDepth: ResponseDepth) {
+async function askCustomEndpoint(endpoint: string, message: string, signal: AbortSignal, language: ReplyLanguage, responseDepth: ResponseDepth) {
   const response = await fetch(endpoint, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ message, mode: 'general', attachments: [], language, testingMode: false, responseDepth }),
@@ -96,7 +109,6 @@ function App() {
     navigateTo,
     createConversation,
     addMessage,
-    setMode,
     setTool,
     togglePinned,
     renameConversation,
@@ -108,16 +120,21 @@ function App() {
     resetPrototype,
   } = useIntelligenceStore();
 
+  const opportunitySources = useMemo(() => {
+    const sources = opportunityPlanSources(activeConversation);
+    if (sources.length || !activeConversation) return sources;
+    const sample = judgeSampleConversations(state.preferences.language).find(chat => chat.id === 'labs-bogor');
+    return opportunityPlanSources(sample).map(source => ({ ...source, conversationId: activeConversation.id }));
+  }, [activeConversation, state.preferences.language]);
   const language = state.preferences.language;
   const idLanguage = language === 'id';
   const judgeChats = useMemo(() => isDemoSession
     ? JUDGE_SAMPLE_IDS.flatMap(id => state.conversations.filter(chat => chat.id === id && !chat.archived))
     : [], [state.conversations]);
-  useAppearanceTheme(state.preferences.appearanceTheme);
-  const offlineReady = useOfflineReadiness();
+  const replyLanguage = state.preferences.replyLanguage ?? language;
   const avatar = safeProfileAvatar(state.preferences.avatarDataUrl);
   const avatarSource = avatar || `${import.meta.env.BASE_URL}assets/profile/avatar.png`;
-  const hasUserHistory = state.conversations.some(chat => chat.messages.some(message => message.role === 'user'));
+  const hasUserHistory = state.conversations.some(chat => chat.messages.some(message => message.role === 'user' && !message.sample));
   const [signedIn, setSignedIn] = useState(() => {
     try {
       const status = workspaceStorage().getItem(entryKey);
@@ -126,8 +143,6 @@ function App() {
     } catch { /* The entry flow can run without browser storage. */ }
     return !isDemoSession && hasUserHistory;
   });
-  const [starterDraft, setStarterDraft] = useState<{ conversationId: string; text: string }>();
-  const [exploreOpen, setExploreOpen] = useState(false);
   const [panel, setPanel] = useState<PanelType>(initialHistoryPanel);
   const [profileOpen, setProfileOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -135,6 +150,7 @@ function App() {
   const [projectDialogOpen, setProjectDialogOpen] = useState(false);
   const [projectName, setProjectName] = useState('');
   const [attachmentDrafts, setAttachmentDrafts] = useState<Record<string, AttachmentItem[]>>({});
+  const [chatPins, setChatPins] = useState<Partial<Record<string, MapChatPin>>>({});
   const attachments = activeConversation ? attachmentDrafts[activeConversation.id] ?? [] : [];
   const setAttachments = (items: AttachmentItem[]) => {
     if (activeConversation) setAttachmentDrafts(current => ({ ...current, [activeConversation.id]: items }));
@@ -155,10 +171,18 @@ function App() {
   const [scrollToBottomSignal, setScrollToBottomSignal] = useState(0);
   const [dialog, setDialog] = useState<FluidDialogState | null>(null);
   const [preferredPlanId, setPreferredPlanId] = useState<string>();
+  const [expandedMapArea, setExpandedMapArea] = useState<string>();
   const [focusMessageId, setFocusMessageId] = useState<string>();
+  const [inlinePanel, setInlinePanel] = useState<InlinePanel>();
+  const [deferInlineTool, setDeferInlineTool] = useState(false);
+  const [canvasScrollSignal, setCanvasScrollSignal] = useState(0);
   const stateRef = useRef(state);
   const workspaceEntries = useRef(new Map<number, WorkspaceRouteContext>());
   const nextWorkspaceEntry = useRef(0);
+  const chatStage = useRef<HTMLDivElement>(null);
+  const workspaceFocus = useRef<HTMLElement | null>(null);
+  const chatScrollBeforeExpand = useRef<number | null>(null);
+  const pendingRestore = useRef(false);
 
   const setToast = (message: string, actionLabel?: string, onAction?: () => void) => setToastState({ message, actionLabel, onAction });
 
@@ -192,15 +216,20 @@ function App() {
       setFullViewSubView(route.subView);
       setExperimentEntry(context?.experimentEntry);
       setPreferredPlanId(context?.preferredPlanId);
+      setExpandedMapArea(context?.mapArea);
       setFocusMessageId(undefined);
+      const origin: InlinePanel | undefined = window.history.state?.returnPanel;
+      setInlinePanel(origin?.conversationId === route.conversationId ? origin : route.fullView && linked
+        ? { conversationId: linked.id, toolId: route.toolId, tab: route.subView ?? undefined }
+        : undefined);
+      setDeferInlineTool(route.fullView);
       setProfileOpen(false);
-      setExploreOpen(false);
 
       const targetConversation = snapshot.conversations.find((conversation) => conversation.id === route.conversationId)
         ?? snapshot.conversations.find((conversation) => conversation.mode === route.mode && !conversation.archived);
       if (targetConversation) {
         const canonicalPath = buildAppPath(snapshot, targetConversation, route.fullView ? route.toolId : null, route.subView);
-        if (window.location.pathname !== canonicalPath) window.history.replaceState({ intos: true }, '', canonicalPath + demoQuery);
+        if (window.location.pathname !== canonicalPath) window.history.replaceState({ ...window.history.state, intos: true }, '', canonicalPath + demoQuery);
       }
     };
 
@@ -217,10 +246,17 @@ function App() {
     if (!routingReady || !activeConversation) return;
     const nextPath = buildAppPath(state, activeConversation, fullViewTool, fullViewSubView);
     if (window.location.pathname === nextPath) return;
-    const entry = fullViewTool && (experimentEntry || preferredPlanId) ? ++nextWorkspaceEntry.current : undefined;
-    if (entry !== undefined) workspaceEntries.current.set(entry, { experimentEntry, preferredPlanId });
-    window.history.pushState({ intos: true, workspaceEntry: entry }, '', nextPath + demoQuery);
-  }, [activeConversation, experimentEntry, fullViewSubView, fullViewTool, preferredPlanId, routingReady, state]);
+    const entry = fullViewTool && (experimentEntry || preferredPlanId || expandedMapArea) ? ++nextWorkspaceEntry.current : undefined;
+    if (entry !== undefined) workspaceEntries.current.set(entry, { experimentEntry, preferredPlanId, mapArea: expandedMapArea });
+    const returnPanel = inlinePanel?.conversationId === activeConversation.id ? {
+      conversationId: inlinePanel.conversationId, toolId: inlinePanel.toolId, tab: inlinePanel.tab,
+      preferredPlanId: inlinePanel.preferredPlanId, mapArea: inlinePanel.mapArea,
+    } : undefined;
+    if (fullViewTool && !window.history.state?.workspaceOpen) {
+      window.history.replaceState({ ...window.history.state, returnPanel }, '');
+    }
+    window.history.pushState({ intos: true, workspaceOpen: !!fullViewTool, workspaceEntry: entry, returnPanel }, '', nextPath + demoQuery);
+  }, [activeConversation, expandedMapArea, experimentEntry, fullViewSubView, fullViewTool, inlinePanel, preferredPlanId, routingReady, state]);
 
   useEffect(() => {
     if (!thinking) return;
@@ -239,38 +275,109 @@ function App() {
     return () => window.clearTimeout(timeout);
   }, [toast]);
 
+  useLayoutEffect(() => {
+    if (fullViewTool || !pendingRestore.current) return;
+    pendingRestore.current = false;
+    const scroll = chatStage.current?.querySelector<HTMLElement>('.chat-scroll');
+    if (scroll && chatScrollBeforeExpand.current !== null) scroll.scrollTop = chatScrollBeforeExpand.current;
+    const fallback = chatStage.current?.querySelector<HTMLElement>('.canvas-open-button, textarea');
+    const previous = workspaceFocus.current;
+    (previous?.isConnected && previous.getClientRects().length ? previous : fallback)?.focus({ preventScroll: true });
+    chatScrollBeforeExpand.current = null;
+    workspaceFocus.current = null;
+  }, [fullViewTool]);
+
   if (!activeConversation) return null;
 
+  const inline = inlinePanel?.conversationId === activeConversation.id ? inlinePanel : undefined;
+  const chatPin = chatPins[activeConversation.id];
+  const setChatPin = (pin: MapChatPin) => setChatPins(current => ({ ...current, [activeConversation.id]: pin }));
+  const removeChatPin = () => setChatPins(current => {
+    const next = { ...current };
+    delete next[activeConversation.id];
+    return next;
+  });
+  const chatTool = inline?.toolId ?? activeConversation.activeTool;
+  const visiblePlanId = chatTool === 'opportunity-board'
+    ? (opportunitySources.find(source => source.id === inline?.preferredPlanId) ?? opportunitySources[0])?.id
+    : undefined;
+  const focusCanvas = () => setCanvasScrollSignal(signal => signal + 1);
   const closePanelOnMobile = () => { if (window.matchMedia('(max-width: 1024px)').matches) setPanel(null); };
   const requestScrollToBottom = () => setScrollToBottomSignal((current) => current + 1);
   const showFullView = (toolId: ToolId, tab: QuestRouteTab = toolId === 'quest-lab' ? 'experiment' : 'board', entry?: ExperimentEntry) => {
+    if (!fullViewTool) {
+      workspaceFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      chatScrollBeforeExpand.current = chatStage.current?.querySelector<HTMLElement>('.chat-scroll')?.scrollTop ?? null;
+    }
     setFullViewTool(toolId);
     setFullViewSubView(toolId === 'quest-lab' ? tab : null);
     setExperimentEntry(entry);
     setFocusMessageId(undefined);
   };
   const closeFullView = () => {
+    setDeferInlineTool(false);
     setPreferredPlanId(undefined);
+    setExpandedMapArea(undefined);
     setFullViewTool(null);
     setFullViewSubView(null);
     setExperimentEntry(undefined);
     setFocusMessageId(undefined);
   };
 
+  const closeInlineTool = () => {
+    closeFullView();
+    setInlinePanel({ conversationId: activeConversation.id, toolId: 'ask-anything' });
+    requestScrollToBottom();
+  };
+
+  const openWorkspaceTool = (toolId: ToolId, options: WorkspaceRouteContext & { tab?: QuestRouteTab } = {}) => {
+    if (toolId === 'ask-anything') { closeInlineTool(); return; }
+    const tab = options.tab ?? (toolId === 'quest-lab' ? 'experiment' : undefined);
+    if (!fullViewTool) {
+      setDeferInlineTool(true);
+      setInlinePanel({ conversationId: activeConversation.id, toolId, ...options, tab });
+      focusCanvas();
+    }
+    if (toolId === 'maps' && options.mapArea) {
+      const area = bogorAreas.find(item => item.name === options.mapArea);
+      if (area) setChatPin({ ...area, source: 'area' });
+    }
+    setPreferredPlanId(options.preferredPlanId);
+    setExpandedMapArea(options.mapArea);
+    showFullView(toolId, tab, options.experimentEntry);
+    if (!fullViewTool) chatScrollBeforeExpand.current = 0;
+    closePanelOnMobile();
+  };
+
+  const expandChatTool = () => {
+    setPreferredPlanId(inline?.preferredPlanId);
+    setExpandedMapArea(inline?.mapArea);
+    showFullView(chatTool, inline?.tab, inline?.experimentEntry);
+    closePanelOnMobile();
+  };
+
   const newChat = (projectId?: string) => {
-    setExploreOpen(false);
-    createConversation(projectId);
+    createConversation(projectId, undefined, projectId ? undefined : 'general');
     closePanelOnMobile();
     setProfileOpen(false);
     closeFullView();
+    setInlinePanel(undefined);
   };
 
   const openConversation = (id: string) => {
     selectConversation(id);
-    setExploreOpen(false);
     closePanelOnMobile();
     closeFullView();
+    setInlinePanel(undefined);
+    if (id === 'labs-agenda' && isDemoSession) seedSampleAgenda();
   };
+
+  function seedSampleAgenda() {
+    const storage = workspaceStorage();
+    if (storage.getItem('intos:judge-agenda')) return;
+    judgeSampleTasks(language).forEach(({ title, date, time }) => tasks.addTask(title, date, time));
+    storage.setItem('intos:judge-agenda', 'seeded');
+  }
 
   const finishRequest = (conversationId: string, request: AbortController) => {
     if (requests.current.get(conversationId) !== request) return;
@@ -292,15 +399,11 @@ function App() {
     const start = Date.now();
     setClock(start);
     setStartedAt(current => ({ ...current, [conversationId]: start }));
-    const isStarter = !!(starterDraft?.conversationId === conversationId
-      && starterDraft.text.trim() === content);
     const userMessage: ChatMessage = retry ?? {
       id: uid('message'), role: 'user', content, createdAt: new Date(start).toISOString(),
       attachments: fullViewTool ? undefined : attachments,
-      sample: isStarter || undefined,
     };
     if (!retry) {
-      if (starterDraft?.conversationId === conversationId) setStarterDraft(undefined);
       addMessage(conversationId, userMessage);
       if (!fullViewTool) setAttachments([]);
     }
@@ -309,9 +412,10 @@ function App() {
       ? activeConversation.messages.slice(0, activeConversation.messages.findIndex(m => m.id === retry.id))
       : activeConversation.messages;
     const history = contextMessages.map(m => ({ role: m.role, text: m.content }));
-    if (fullViewTool || activeProject) {
+    const contextTool = fullViewTool ?? chatTool;
+    if (contextTool !== 'ask-anything' || activeProject) {
       const context = [
-        fullViewTool ? 'Open workspace: ' + toolLabel(fullViewTool, language) : '',
+        contextTool !== 'ask-anything' ? 'Open view: ' + toolLabel(contextTool, language) : '',
         activeProject && state.preferences.memoryEnabled
           ? 'Saved project: ' + activeProject.name + '. Current focus: ' + activeProject.memory.currentFocus : '',
       ].filter(Boolean).join(' ');
@@ -321,6 +425,7 @@ function App() {
     let reply: DecisionReply;
     try {
       const task = explicitTask(content);
+      const pinnedReply = !retry ? mapChatReply(content, chatPin, replyLanguage) : undefined;
       if (task && !retry) {
         const saved = tasks.addTask(task.title, task.date);
         reply = { panel:'tasks', source:'local', suggestions:[], text: saved
@@ -328,17 +433,19 @@ function App() {
           : localized('Judul atau tanggal tugas belum valid. Periksa daftar tugas di bawah.', 'Check the task title and date, or add it from the list below.') };
       } else if (hasMessageTrend(content)) {
         reply = { panel:'none', source:'local', suggestions:[], text: localized('Grafik ini memakai nilai dan label dari pesanmu.', 'This chart uses the values and labels in your message.') };
+      } else if (pinnedReply) {
+        reply = pinnedReply;
       } else {
         const useCustom = !isDemoSession && !!retry && !state.preferences.testingMode && Boolean(customEndpoint);
         reply = await answerDecision({
-          text: content, history, language, sample: !!userMessage.sample, tasks: tasks.tasks, hasImage: !!image,
+          text: content, history, language: replyLanguage, sample: !!userMessage.sample, tasks: tasks.tasks, hasImage: !!image,
           personalContext: state.preferences.memoryEnabled ? state.preferences.personalContext : undefined,
           allowCloud: !isDemoSession && !!retry && !useCustom, signal: request.signal, depth: state.preferences.responseDepth,
         });
         if (useCustom && reply.source === 'local') {
           try {
             const timeout = AbortSignal.timeout(45000);
-            const text = await askCustomEndpoint(customEndpoint, content, AbortSignal.any([request.signal, timeout]), language, state.preferences.responseDepth);
+            const text = await askCustomEndpoint(customEndpoint, content, AbortSignal.any([request.signal, timeout]), replyLanguage, state.preferences.responseDepth);
             reply = { ...reply, text, source: 'cloud', notice: undefined };
           } catch {
             request.signal.throwIfAborted();
@@ -370,8 +477,17 @@ function App() {
     setToast(language === 'id' ? 'Respons dihentikan.' : 'Response stopped.');
   };
 
+  const improveDecision = (prompt: string) => {
+    if (requests.current.has(activeConversation.id)) {
+      setToast(idLanguage ? 'Tunggu jawaban saat ini sebelum meminta revisi.' : 'Wait for the current answer before requesting a revision.');
+      return;
+    }
+    closeInlineTool();
+    void sendMessage(prompt);
+  };
+
   const openExperiment = (entry: ExperimentEntry) => {
-    showFullView('quest-lab', 'experiment', entry);
+    openWorkspaceTool('quest-lab', { tab: 'experiment', experimentEntry: entry });
     closePanelOnMobile();
   };
 
@@ -391,16 +507,15 @@ function App() {
 
   const handleAction = (actionId: string) => {
     if (actionId === 'open-tasks' || actionId === 'open-calendar') {
-      showFullView(actionId === 'open-tasks' ? 'tasks' : 'calendar');
+      openWorkspaceTool(actionId === 'open-tasks' ? 'tasks' : 'calendar');
       closePanelOnMobile();
       return;
     }
     if (actionId === 'open-judge-demo') { launchLabs(); return; }
     if (actionId.startsWith('decision-map:')) {
       const id = actionId.slice('decision-map:'.length);
-      if (!opportunityPlanSources(activeConversation).some(source => source.id === id)) return;
-      setPreferredPlanId(id);
-      showFullView('opportunity-board');
+      if (!opportunitySources.some(source => source.id === id)) return;
+      openWorkspaceTool('opportunity-board', { preferredPlanId: id });
       closePanelOnMobile();
       return;
     }
@@ -423,7 +538,7 @@ function App() {
     }
     if (actionId.startsWith('prompt:')) { void sendMessage(actionId.replace('prompt:', '')); return; }
     if (actionId === 'open-quest-lab') {
-      showFullView('quest-lab', 'board');
+      openWorkspaceTool('quest-lab', { tab: 'board' });
       return;
     }
     if (actionId === 'save-quest-draft') { void saveQuestDraft(); return; }
@@ -431,12 +546,12 @@ function App() {
     if (actionId === 'try-experiment-sample') { openExperiment('sample'); return; }
     if (actionId === 'save-project') { setProjectName(activeConversation.title); setProjectDialogOpen(true); return; }
     if (actionId === 'open-workspace') {
-      showFullView('projects');
+      openWorkspaceTool('projects');
       closePanelOnMobile();
       return;
     }
-    if (actionId === 'review-ui') { setMode('workspace'); setToast(language === 'id' ? 'Memori Workspace dipulihkan.' : 'Workspace memory restored.'); return; }
-    if (actionId === 'analyze-target') { setMode('opportunity'); setToast(language === 'id' ? 'Memori Opportunity dipulihkan.' : 'Opportunity memory restored.'); return; }
+    if (actionId === 'review-ui') { openWorkspaceTool('projects'); return; }
+    if (actionId === 'analyze-target') { openWorkspaceTool('opportunity-board'); return; }
     if (actionId === 'open-memory' || actionId === 'save-memory') { setProjectDialogOpen(true); return; }
     if (actionId === 'build-approach') { void sendMessage(language === 'id' ? 'Lanjutkan analisis ini dan berikan langkah berikutnya yang paling jelas.' : 'Continue this analysis and give me the clearest next action.'); return; }
   };
@@ -504,10 +619,10 @@ function App() {
   });
 
   const goHome = () => {
-    setExploreOpen(false);
     closePanelOnMobile();
     setProfileOpen(false);
     closeFullView();
+    setInlinePanel(undefined);
     setTool('ask-anything');
   };
 
@@ -525,48 +640,62 @@ function App() {
     requests.current.clear();
     setStartedAt({});
     setSignedIn(false);
-    setStarterDraft(undefined);
     setProfileOpen(false);
     setSettingsOpen(false);
-    setExploreOpen(false);
     setDialog(null);
     setProjectDialogOpen(false);
   };
 
-  const finishTour = (selection: JudgeTourSelection) => {
+  const finishTour = () => {
+    newChat();
     const storage = workspaceStorage();
     try {
       storage.setItem(entryKey, 'signed-in');
-      if (isDemoSession && !storage.getItem('intos:judge-agenda')) {
-        judgeSampleTasks(language).forEach(({ title, date, time }) => tasks.addTask(title, date, time));
-        storage.setItem('intos:judge-agenda', 'seeded');
-      }
+      if (isDemoSession) seedSampleAgenda();
     } catch { /* The entry flow can continue without browser storage. */ }
-    if (isDemoSession || selection.starterPrompt.trim()) {
-      const conversationId = createConversation(undefined, undefined, 'general', 'ask-anything');
-      setStarterDraft(selection.starterPrompt.trim() ? { conversationId, text: selection.starterPrompt } : undefined);
-      closeFullView();
-    }
     setSignedIn(true);
   };
 
   if (!signedIn) {
-    return <JudgeTour language={language} kind={isDemoSession ? 'demo' : hasUserHistory ? 'signin' : 'onboarding'} cacheReady={offlineReady}
+    return <JudgeTour language={language} kind={isDemoSession ? 'demo' : 'workspace'}
       onLanguageChange={nextLanguage => updatePreferences({ language: nextLanguage })} onComplete={finishTour} />;
   }
+
+  const aboutLabel = idLanguage ? 'Tentang INTOS' : 'About INTOS';
+  const aboutButton = <button type="button" className="icon-button" aria-label={aboutLabel} title={aboutLabel}
+    aria-pressed={settingsSection === 'about'} onClick={() => setSettingsSection('about')}>
+    <CircleHelp size={18} aria-hidden="true" />
+  </button>;
+
+  const planFor = (sourceId: string | undefined, onSelectSource: (id: string) => void) => <OpportunityPlan
+    sources={opportunitySources}
+    preferredSourceId={sourceId}
+    onSelectSource={onSelectSource}
+    tasks={tasks.tasks}
+    language={language}
+    onAddTask={tasks.addTask}
+    canViewLocation={location => bogorAreas.some(area => area.name === location)}
+    onViewLocation={mapArea => openWorkspaceTool('maps', { mapArea })}
+    onViewTasks={() => openWorkspaceTool('tasks')}
+    onExperiment={(source, option) => {
+      const question = source.question.match(/[^.!?]*\?+/g)?.at(-1)?.trim() || source.question;
+      const notes = [source.evidence, source.question, option.action, option.testRule, option.risk].filter(Boolean);
+      const answer = activeConversation.messages.find(message => message.id === source.id);
+      const original = activeConversation.messages.find(message => message.id === answer?.replyTo);
+      openExperiment(makeExperimentEntry(question, [...new Set(notes)].join('\n'), !!source.sample || !!original?.sample));
+    }}
+  />;
 
   return (
     <div className={`app-shell ${panel ? 'panel-open' : ''} ${fullViewTool ? 'full-view-active' : ''} ${state.preferences.compactMode ? 'compact-mode' : ''}`} lang={language}>
       <IconRail
         activePanel={panel}
-        exploreActive={exploreOpen}
         profileImage={avatarSource}
-        onExplore={() => { setExploreOpen(current => !current); setProfileOpen(false); }}
         language={language}
-        onPanelChange={(next) => { setPanel(next); setExploreOpen(false); setProfileOpen(false); }}
+        onPanelChange={(next) => { setPanel(next); setProfileOpen(false); }}
         onHome={goHome}
         onNewChat={() => newChat()}
-        onProfile={() => { setExploreOpen(false); setProfileOpen((current) => !current); }}
+        onProfile={() => setProfileOpen(current => !current)}
         userInitials={initials}
         offlineControl={fullViewTool ? undefined : offlineControl}
       />
@@ -576,7 +705,6 @@ function App() {
         language={language}
         projects={state.projects}
         conversations={state.conversations}
-        judgeChats={judgeChats}
         activeConversationId={activeConversation.id}
         onClose={() => setPanel(null)}
         onNewChat={newChat}
@@ -609,45 +737,39 @@ function App() {
           </div>
         </header>
 
-        {fullViewTool ? (
+        {fullViewTool && (
           <div className="route-motion route-motion-workspace" key="workspace">
           <FullView
             key={activeConversation.id}
             activeTool={fullViewTool}
             project={activeProject}
+            workspace={state}
+            onSettings={openSettings}
+            onImproveDecision={improveDecision}
             conversation={activeConversation}
             language={language}
             userName={state.preferences.name}
             thinking={thinking}
             thinkingSeconds={thinkingSeconds}
             offlineControl={offlineControl}
-            opportunityPlan={fullViewTool === 'opportunity-board' ? <OpportunityPlan
-              sources={opportunityPlanSources(activeConversation)}
-              preferredSourceId={preferredPlanId}
-              tasks={tasks.tasks}
-              language={language}
-              onAddTask={tasks.addTask}
-              onViewTasks={() => showFullView('tasks')}
-              onExperiment={(source, option) => {
-                const question = source.question.match(/[^.!?]*\?+/g)?.at(-1)?.trim() || source.question;
-                const notes = [source.evidence, source.question, option.action].filter(Boolean);
-                const answer = activeConversation.messages.find(message => message.id === source.id);
-                const original = activeConversation.messages.find(message => message.id === answer?.replyTo);
-                openExperiment(makeExperimentEntry(question, [...new Set(notes)].join('\n'), !!original?.sample));
-              }}
-            /> : undefined}
-            questTab={fullViewTool === 'quest-lab' ? (fullViewSubView ?? 'board') : undefined}
+            opportunityPlan={fullViewTool === 'opportunity-board' ? planFor(preferredPlanId, setPreferredPlanId) : undefined}
+            questTab={fullViewTool === 'quest-lab' ? (fullViewSubView ?? 'experiment') : undefined}
             experimentEntry={experimentEntry}
+            mapArea={expandedMapArea}
+            chatPin={chatPin}
+            onChatPinChange={setChatPin}
+            onRemoveChatPin={removeChatPin}
             onQuestTabChange={setFullViewSubView}
-            onBack={closeFullView}
+            onBack={() => { pendingRestore.current = true; closeFullView(); }}
             onViewMessage={(id) => { closeFullView(); setFocusMessageId(id); }}
             onAction={handleAction}
-            onToolChange={showFullView}
+            onToolChange={openWorkspaceTool}
             onSend={(message) => void sendMessage(message)}
           />
           </div>
-        ) : (
-          <div className="chat-mode-stage route-motion route-motion-chat" key={`chat-${activeConversation.id}`}>
+        )}
+          <div className="chat-mode-stage route-motion route-motion-chat" key={`chat-${activeConversation.id}`}
+            ref={chatStage} hidden={!!fullViewTool} inert={!!fullViewTool}>
               <ChatSurface
                 conversation={activeConversation}
                 language={language}
@@ -656,42 +778,61 @@ function App() {
                 testingMode={state.preferences.testingMode}
                 thinkingLabel={thinkingLabel}
                 thinkingSeconds={thinkingSeconds}
-                activeTool={activeConversation.activeTool}
+                activeTool={chatTool}
                 judgeChats={judgeChats}
                 onOpenConversation={openConversation}
+                bogorSampleId={state.conversations.find(chat => chat.id === 'labs-bogor' && !chat.archived)?.id}
+                canvasScrollSignal={canvasScrollSignal}
+                visiblePlanId={visiblePlanId}
+                canvas={chatTool === 'ask-anything' || (fullViewTool && deferInlineTool) ? undefined : <AdaptiveCanvas
+                  activeTool={chatTool}
+                  project={activeProject}
+                  workspace={state}
+                  onSettings={openSettings}
+                  onImproveDecision={improveDecision}
+                  language={language}
+                  opportunityPlan={chatTool === 'opportunity-board' ? planFor(inline?.preferredPlanId, id => {
+                    setInlinePanel({ ...inline, conversationId: activeConversation.id, toolId: 'opportunity-board', preferredPlanId: id });
+                  }) : undefined}
+                  questTab={inline?.tab}
+                  experimentEntry={inline?.experimentEntry}
+                  mapArea={inline?.mapArea}
+                  mapSessionKey={activeConversation.id}
+                  isVisible={!fullViewTool}
+                  chatPin={chatPin}
+                  onChatPinChange={setChatPin}
+                  onQuestTabChange={tab => setInlinePanel({
+                    ...inline, tab, conversationId: activeConversation.id, toolId: 'quest-lab',
+                  })}
+                  onClose={closeInlineTool}
+                  onToolChange={openWorkspaceTool}
+                  onOpenFullView={expandChatTool}
+                />}
                 onAction={handleAction}
                 focusMessageId={focusMessageId}
                 scrollToBottomSignal={scrollToBottomSignal}
               />
               <Composer
                 language={language}
-                mode={activeConversation.mode}
-                activeTool={activeConversation.activeTool}
+                mode={getTool(chatTool).mode}
+                activeTool={chatTool}
                 projectName={activeProject?.name}
                 attachments={attachments}
+                chatPin={chatPin}
+                onRemoveChatPin={removeChatPin}
                 thinking={thinking}
-                dismissSignal={`${activeConversation.id}:${panel ?? 'none'}`}
-                starterDraft={starterDraft?.conversationId === activeConversation.id ? starterDraft.text : undefined}
+                dismissSignal={`${activeConversation.id}:${panel ?? 'none'}:${fullViewTool ? 'workspace' : 'chat'}`}
                 responseDepth={state.preferences.responseDepth}
                 onResponseDepthChange={(depth) => updatePreferences({ responseDepth: depth })}
-                onToolChange={toolId => { setExploreOpen(false); setTool(toolId); }}
+                onToolChange={openWorkspaceTool}
                 onAttachmentsChange={setAttachments}
                 onSend={(message) => void sendMessage(message)}
                 onStop={stopResponse}
-                onOpenFullView={showFullView}
+                onOpenFullView={expandChatTool}
                 onRequestScrollToBottom={requestScrollToBottom}
               />
           </div>
-        )}
       </main>
-
-      <AnimatePresence>
-        {exploreOpen && <ExploreOverlay language={language} onClose={() => setExploreOpen(false)} onOpenTool={(toolId, fullView) => {
-          setExploreOpen(false);
-          setTool(toolId);
-          if (fullView) { showFullView(toolId); closePanelOnMobile(); }
-        }} />}
-      </AnimatePresence>
 
       <AnimatePresence>{panel && <motion.button className="mobile-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setPanel(null)} aria-label={idLanguage ? 'Tutup riwayat chat' : 'Close chat history'} />}</AnimatePresence>
 
@@ -727,9 +868,14 @@ function App() {
         {settingsOpen && (
           <motion.div className="modal-layer settings-layer" role="presentation" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={() => setSettingsOpen(false)}>
             <motion.section className="settings-modal" role="dialog" aria-modal="true" initial={{ opacity: 0, y: 18, scale: .985 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12, scale: .992 }} transition={appleSpring} onMouseDown={(event) => event.stopPropagation()}>
-              <header className="settings-mobile-header"><strong>{t(language, 'settings')}</strong><button className="icon-button" onClick={() => setSettingsOpen(false)}><X size={18} /></button></header>
+              <header className="settings-mobile-header"><strong>{t(language, 'settings')}</strong><div className="settings-header-actions">
+                {aboutButton}
+                <button type="button" className="icon-button" aria-label={t(language, 'close')} onClick={() => setSettingsOpen(false)}><X size={18} aria-hidden="true" /></button>
+              </div></header>
               <aside className="settings-sidebar">
-                <div className="settings-title"><span className="eyebrow">Intelligence OS</span><h2>{t(language, 'settings')}</h2></div>
+                <div className="settings-title"><div><span className="eyebrow">Intelligence OS</span><h2>{t(language, 'settings')}</h2></div>
+                  {aboutButton}
+                </div>
                 {([
                   ['account', UserRound, t(language, 'account')],
                   ['appearance', Moon, t(language, 'appearance')],
@@ -741,13 +887,42 @@ function App() {
                 <button className="settings-close-desktop" onClick={() => setSettingsOpen(false)}><X size={16} /> {t(language, 'close')}</button>
               </aside>
               <div className="settings-content">
+                {settingsSection === 'about' && <section aria-labelledby="about-intos-title">
+                  <h2 id="about-intos-title">{idLanguage ? 'Apa itu INTOS?' : 'What is INTOS?'}</h2>
+                  <p className="settings-lead">{idLanguage
+                    ? 'INTOS membantu kamu memilih peluang yang layak dicoba. Mulai dari pertanyaan di chat, bandingkan pilihan di Papan Peluang, lalu uji satu ide.'
+                    : 'INTOS helps you decide which opportunity to try. Start with a question in chat, compare options on the Opportunity Board, then test one idea.'}</p>
+                  <p className="settings-lead">{idLanguage
+                    ? 'Misalnya, untuk menguji harga paket, bandingkan dua iklan. Tentukan ukuran keberhasilan sebelum tes, catat hasilnya, lalu simpan keputusan dan alasannya di Memori.'
+                    : 'For example, test package pricing with two ads. Choose a success measure before the test, record the results, then save your decision and reasoning in Memory.'}</p>
+                </section>}
                 {settingsSection === 'account' && <ProfileSettings language={language} preferences={state.preferences} updatePreferences={updatePreferences} />}
                 {settingsSection === 'appearance' && <AppearanceSettings language={language} preferences={state.preferences} updatePreferences={updatePreferences} />}
-                {settingsSection === 'language' && <section><span className="eyebrow">{t(language, 'language')}</span><h2>{t(language, 'chooseLanguage')}</h2><p className="settings-lead">{t(language, 'chooseLanguageLead')}</p><div className="language-choice"><motion.button className={language === 'en' ? 'is-active' : ''} onClick={() => updatePreferences({ language: 'en' })} whileTap={{ scale: .97 }}><strong>{idLanguage ? 'Bahasa Inggris' : 'English'}</strong><span>{idLanguage ? 'Antarmuka bahasa Inggris' : 'English interface'}</span></motion.button><motion.button className={language === 'id' ? 'is-active' : ''} onClick={() => updatePreferences({ language: 'id' })} whileTap={{ scale: .97 }}><strong>{idLanguage ? 'Bahasa Indonesia' : 'Indonesian'}</strong><span>{idLanguage ? 'Antarmuka bahasa Indonesia' : 'Indonesian interface'}</span></motion.button></div></section>}
+                {settingsSection === 'language' && <section className="workspace-language-settings">
+                  <h2>{t(language, 'language')}</h2>
+                  <label>{t(language, 'chooseLanguage')}
+                    <select value={language} onChange={event => updatePreferences({ language: event.target.value as AppLanguage })}>
+                      <option value="en" lang="en">English</option>
+                      <option value="id" lang="id">Bahasa Indonesia</option>
+                    </select>
+                  </label>
+                  <label>{idLanguage ? 'Bahasa jawaban AI' : 'AI response language'}
+                    <select value={state.preferences.replyLanguage ?? ''} onChange={event => {
+                      const value = event.target.value;
+                      updatePreferences({ replyLanguage: isReplyLanguage(value) ? value : undefined });
+                    }}>
+                      <option value="">{idLanguage ? 'Ikuti bahasa antarmuka' : 'Match interface language'}</option>
+                      {Object.entries(replyLanguages).map(([code, { label }]) => <option value={code} key={code} lang={code}>{label}</option>)}
+                    </select>
+                  </label>
+                  <p className="settings-lead">{idLanguage
+                    ? 'Berlaku untuk jawaban baru. Panduan luring tersedia dalam Indonesia dan Inggris. Bahasa lain memerlukan model AI yang mendukung.'
+                    : 'Applies to new replies. The offline guide supports English and Indonesian. Other languages require a compatible AI model.'}</p>
+                </section>}
                 {settingsSection === 'memory' && <section>
                   <PersonalMemorySettings language={language} preferences={state.preferences} updatePreferences={updatePreferences} />
                   <OfflineMemorySettings state={state} />
-                  <details className="base-memory-details"><summary>{t(language, 'localMemory')}</summary>
+                  <details className="base-memory-details" open><summary>{t(language, 'localMemory')}</summary>
                     <div className="base-memory-settings">{Object.values(state.baseMemories).map(memory =>
                       <article key={memory.mode}><div><strong>{groupLabel(memory.mode, language)}</strong><span>{memory.messageCount} {t(language, 'messages')}</span></div>
                         <p>{memory.messageCount ? memory.summary : t(language, 'noContext')}</p>

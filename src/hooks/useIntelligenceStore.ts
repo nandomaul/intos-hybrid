@@ -1,3 +1,4 @@
+import { isReplyLanguage } from '../decision/replyLanguage';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DEFAULT_TOOL_BY_MODE, TOOL_BY_ID } from '../data/toolCatalog';
 import { initialState } from '../data/seed';
@@ -128,6 +129,7 @@ function normalizePreferences(preferences: UserPreferences | undefined): UserPre
     memoryEnabled: preferences?.memoryEnabled ?? true,
     compactMode: preferences?.compactMode ?? false,
     language: preferences?.language === 'id' ? 'id' : 'en',
+    replyLanguage: isReplyLanguage(preferences?.replyLanguage) ? preferences.replyLanguage : undefined,
     testingMode: preferences?.testingMode ?? true,
     responseDepth: preferences?.responseDepth === 'brief' || preferences?.responseDepth === 'deep'
       ? preferences.responseDepth : 'auto',
@@ -136,8 +138,7 @@ function normalizePreferences(preferences: UserPreferences | undefined): UserPre
     personalContext: typeof preferences?.personalContext === 'string' ? preferences.personalContext.slice(0, 1200) : undefined,
     avatarDataUrl: typeof avatar === 'string' && avatar.length <= 200_000
       && /^data:image\/(?:jpeg|png|webp);base64,[a-z\d+/]+={0,2}$/i.test(avatar) ? avatar : undefined,
-    appearanceTheme: preferences?.appearanceTheme === 'dark' || preferences?.appearanceTheme === 'system'
-      ? preferences.appearanceTheme : 'light',
+    appearanceTheme: 'light',
   };
 }
 
@@ -154,7 +155,6 @@ function newWorkspaceState(): IntelligenceState {
         ...createBlankConversation(mode),
         id: initialState.activeConversationByMode[mode],
       })),
-      ...judgeSampleConversations(language),
     ],
     baseMemories: Object.fromEntries(MODES.map(mode => [mode, {
       mode, title: baseTitle(mode), summary: language === 'id' ? 'Belum ada konteks.' : 'No context saved yet.',
@@ -164,10 +164,16 @@ function newWorkspaceState(): IntelligenceState {
 }
 
 function normalizeState(parsed: IntelligenceState): IntelligenceState {
+  const preferences = normalizePreferences(parsed.preferences);
   const conversations = (parsed.conversations ?? []).map(normalizeConversation).map(conversation => ({
     ...conversation,
     messages: conversation.messages.filter(message => !retiredWelcomeMessages.has(message.id)),
   }));
+  if (parsed.judgeSamplesVersion !== 2) {
+    for (const example of judgeSampleConversations(preferences.language)) {
+      if (!conversations.some(conversation => conversation.id === example.id)) conversations.push(example);
+    }
+  }
   const projects = parsed.projects ?? [];
 
   for (const mode of MODES) {
@@ -201,6 +207,7 @@ function normalizeState(parsed: IntelligenceState): IntelligenceState {
   return {
     schemaVersion: 9,
     ...parsed,
+    judgeSamplesVersion: 2,
     projects,
     conversations,
     activeConversationId: activeConversation.id,
@@ -209,7 +216,7 @@ function normalizeState(parsed: IntelligenceState): IntelligenceState {
     activeMode: activeConversation.mode,
     activeTool: activeConversation.activeTool,
     canvasExpanded: parsed.canvasExpanded ?? true,
-    preferences: normalizePreferences(parsed.preferences),
+    preferences,
   };
 }
 
@@ -596,7 +603,7 @@ export function useIntelligenceStore() {
   const updatePreferences = useCallback((updates: Partial<UserPreferences>) => {
     setState((current) => {
       const preferences = { ...current.preferences, ...updates };
-      if (!isDemoSession || !updates.language || updates.language === current.preferences.language) {
+      if (!updates.language || updates.language === current.preferences.language) {
         return { ...current, preferences };
       }
       return normalizeState({ ...current, preferences, conversations: translateJudgeSamples(current.conversations, updates.language) });

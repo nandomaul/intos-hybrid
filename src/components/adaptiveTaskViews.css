@@ -70,3 +70,9 @@
   .workspace-task-row { grid-template-columns: auto minmax(0, 1fr); }
   .workspace-task-row input[type='date'] { grid-column: 2; max-width: 8rem; }
 }
+
+.workspace-sample-tasks { padding: 0 1rem 1rem; }
+.workspace-sample-tasks p, .workspace-sample-tasks small { color: var(--muted); font-size: .825rem; }
+.workspace-sample-tasks article { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .55rem 0; }
+.workspace-sample-tasks small { display: block; margin-top: .2rem; }
+.workspace-sample-tasks button { border: 0; color: inherit; background: var(--surface-solid, #fff); border-radius: .6rem; padding: .6rem .85rem; cursor: pointer; }
