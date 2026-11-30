@@ -19,10 +19,6 @@
   place-items: center;
   width: 84px;
   height: 84px;
-  background: #fff;
-  border: 1px solid #e9e9ed;
-  border-radius: 26px;
-  box-shadow: 0 16px 52px #1e1e2710;
 }
 
 .intos-startup__mark img {

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import type { AppLanguage } from '../types';
+import { BrandMark } from './BrandMark';
 import './judgeTour.css';
 
 interface JudgeTourProps {
@@ -37,7 +38,6 @@ const strings = {
   },
 };
 
-const logo = `${import.meta.env.BASE_URL}assets/brand/logo-clean.png`;
 const entryPhoto = `${import.meta.env.BASE_URL}assets/brand/sign-in.webp`;
 const languages = [
   { value: 'en', label: 'English' },
@@ -64,7 +64,7 @@ export function JudgeTour({ language, kind, onLanguageChange, onComplete }: Judg
   return (
     <main className="intos-entry entry-access" lang={language}>
       <header className="entry-header">
-        <div className="entry-wordmark"><img src={logo} alt="" />INTOS</div>
+        <div className="entry-wordmark"><BrandMark />INTOS</div>
         <div className="entry-language" ref={languagePicker} onBlur={event => {
           if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setLanguageOpen(false);
         }} onKeyDown={event => {

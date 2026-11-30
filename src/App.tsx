@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { ChatSurface } from './components/ChatSurface';
+import { BrandMark } from './components/BrandMark';
 import { AdaptiveCanvas } from './components/AdaptiveCanvas';
 import { Composer } from './components/Composer';
 import { JudgeTour } from './components/JudgeTour';
@@ -729,7 +730,9 @@ function App() {
         {isDemoSession && <div className="lab-session-label"><KeyRound size={12} aria-hidden="true" />{idLanguage ? 'Labs · sesi sementara' : 'Labs · temporary session'}</div>}
         <header className="mobile-topbar">
           <motion.button className="icon-button" onClick={() => setPanel(panel ? null : 'library')} aria-expanded={!!panel} aria-label={language === 'id' ? 'Riwayat chat' : 'Chat history'} whileTap={{ scale: .84 }}><Menu size={20} /></motion.button>
-          <button type="button" className="mobile-brand" onClick={goHome} aria-label={idLanguage ? 'Beranda INTOS' : 'INTOS home'}><span className="mobile-brand-fallback"><Sparkles size={16} /></span><img src={`${import.meta.env.BASE_URL}assets/brand/logo-clean.png`} alt="" onLoad={(event) => { const fallback = event.currentTarget.previousElementSibling as HTMLElement | null; if (fallback) fallback.style.opacity = '0'; }} onError={(event) => { event.currentTarget.style.display = 'none'; }} /><strong>INTOS</strong></button>
+          <button type="button" className="mobile-brand" onClick={goHome} aria-label={idLanguage ? 'Beranda INTOS' : 'INTOS home'}>
+            <BrandMark /><strong>INTOS</strong>
+          </button>
           <div className="intos-mobile-offline">{offlineControl}</div>
           <div className="mobile-account-buttons">
           <button type="button" className="icon-button" onClick={() => newChat()} aria-label={t(language, 'newChat')}><Plus size={18} /></button>

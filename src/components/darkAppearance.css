@@ -114,7 +114,7 @@
 [data-theme='dark'] .workspace-mini-stream::before { background: linear-gradient(180deg, var(--surface-solid), #1e1e2300); }
 [data-theme='dark'] .workspace-mini-stream::after { background: linear-gradient(0deg, var(--surface-solid), #1e1e2300); }
 
-[data-theme='dark'] :is(.empty-chat-state h2, .message-row.assistant .message-bubble, .greeting-media-fallback,
+[data-theme='dark'] :is(.empty-chat-state h2, .message-row.assistant .message-bubble,
   .workspace-content-heading h1, .workspace-mini-messages article p) { color: var(--text); }
 [data-theme='dark'] :is(.empty-lead, .starter-prompts button, .experiment-home-label,
   .workspace-file-tabs button, .message-meta, .message-utility-actions, .message-decision-panel .md-source,
@@ -151,7 +151,6 @@
   background: var(--surface-subtle);
   border-color: var(--line);
 }
-[data-theme='dark'] .greeting-media { background: #ececf0; }
 
 /* Tool surfaces follow the same tones as the composer. Colors that carry meaning
    in charts, task states, and source markers are kept separate. */

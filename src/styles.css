@@ -3467,9 +3467,9 @@ button,
   object-fit: contain;
 }
 
-.brand-mark-fallback,
-.mobile-brand-fallback {
-  transition: opacity 180ms ease;
+.brand-mark .intos-brand-mark,
+[data-theme='dark'] .intos-brand-mark {
+  filter: brightness(0) invert(1);
 }
 
 .avatar-button img,
@@ -3501,34 +3501,15 @@ button,
   width: 52px;
   height: 52px;
   margin-bottom: 20px;
-  border-radius: 17px;
-  overflow: hidden;
   display: grid;
   place-items: center;
-  background: #161617;
-  color: #fff;
-  box-shadow: 0 14px 38px rgba(24, 24, 27, 0.14);
-  transform: translateZ(0);
 }
 
-.greeting-media video,
-.greeting-media-fallback {
-  position: absolute;
-  inset: 0;
+.greeting-media .intos-brand-mark,
+.thinking-brand-orb .intos-brand-mark {
   width: 100%;
   height: 100%;
-}
-
-.greeting-media video {
-  z-index: 1;
-  object-fit: cover;
-  pointer-events: none;
-}
-
-.greeting-media-fallback {
-  display: grid;
-  place-items: center;
-  transition: opacity 220ms ease;
+  object-fit: contain;
 }
 
 .conversation-more-wrap {
@@ -3768,10 +3749,6 @@ button,
   padding: 0;
 }
 
-.brand-mark-fallback {
-  background: transparent;
-}
-
 /* ========================================================================== 
    V2.5 mobile navigation, clean logo, folder accordion, thinking identity
    ========================================================================== */
@@ -3794,32 +3771,19 @@ button,
 }
 
 .thinking-brand-orb {
-  position: relative;
-  overflow: hidden;
-  background: #fff;
-  border: 1px solid rgba(24,24,27,.08);
-  box-shadow: 0 8px 22px rgba(24,24,27,.08);
+  background: transparent;
+  box-shadow: none;
 }
 
-.thinking-brand-orb video,
-.thinking-brand-fallback {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.thinking-brand-orb video {
-  z-index: 1;
-  object-fit: cover;
-  pointer-events: none;
-}
-
-.thinking-brand-fallback {
-  display: grid;
-  place-items: center;
-  color: #171719;
-  transition: opacity 140ms ease;
+@media (prefers-reduced-motion: no-preference) {
+  .thinking-brand-orb .intos-brand-mark,
+  .workspace-mini-thinking .intos-brand-mark {
+    animation: intos-brand-thinking 800ms ease-in-out infinite alternate;
+  }
+  @keyframes intos-brand-thinking {
+    from { opacity: .45; }
+    to { opacity: 1; }
+  }
 }
 
 .project-row-wrap {
@@ -3963,13 +3927,6 @@ button,
   }
 }
 
-.greeting-media {
-  background: #fff;
-  color: #171719;
-  border: 1px solid rgba(24,24,27,.08);
-  box-shadow: 0 14px 38px rgba(24,24,27,.1);
-}
-
 @media (max-width: 700px) {
   .library-panel .pinned-section,
   .library-panel .recent-section {
@@ -3987,7 +3944,6 @@ button,
   .mobile-topbar { border-bottom-color: rgba(24,24,27,.055); }
   .mobile-brand { gap: 8px; }
   .mobile-brand img { width: 26px; height: 26px; }
-  .mobile-brand-fallback { background: transparent; }
   .mobile-quick-nav { box-shadow: 0 1px 0 rgba(24,24,27,.035); }
   .mobile-quick-nav button { transition: background-color 120ms ease, color 120ms ease; }
   .library-panel .panel-scroll { padding-bottom: max(22px, env(safe-area-inset-bottom)); }

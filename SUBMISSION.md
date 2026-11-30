@@ -39,6 +39,12 @@ Record a working Web build with English narration or English subtitles. Use fict
 | 1:55–2:15 | In **Memory**, show the recorded rationale and **Decision evidence**. |
 | 2:15–2:45 | After verifying hosted App Check, show **Allow cloud fallback once** and a live **Cloud AI** draft in a second browser session without Nano ready. |
 
+## Check live inference on the Pages URL
+
+Use **Start workspace → Try a sample** on the [hosted app](https://nandomaul.github.io/intos-hybrid/). For the local clip, confirm the installed model in `chrome://on-device-internals` on the Mac. Leave **Allow cloud fallback once** unchecked and generate a draft. Capture the diagnostic version and the draft's **On-device AI** label.
+
+For the cloud clip, open the same sample on a browser without the local model. Select **Allow cloud fallback once**, generate the fictional draft, and verify the **Cloud AI** label. If App Check rejects the request, check the Firebase Web App registration and the reCAPTCHA Enterprise key in the same Google Cloud project. Verify that the key allows `nandomaul.github.io` and is the key set in the Pages workflow's `VITE_FIREBASE_APPCHECK_SITE_KEY` variable. Keep App Check enforced and confirm the new request in **App Check → APIs → Firebase AI Logic**. [Firebase App Check instructions](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider)
+
 ## Before submitting
 
 - [x] Run typecheck and a production build for the Pages subpath.
@@ -49,6 +55,7 @@ Record a working Web build with English narration or English subtitles. Use fict
 - [ ] Confirm Gemini Nano 4 on the recording machine in `chrome://on-device-internals` under **Broker State**. Look for `gemma4_component` and `prompt_api_gemma4` where that Chrome build exposes them. An earlier on-device run identified a v3 asset.
 - [ ] Generate a new hosted draft with cloud consent cleared and verify **On-device AI**. For the offline shot, load the hosted workspace and prepare the browser model first, then disconnect and generate.
 - [ ] Verify hosted **Cloud AI** and a valid App Check request using the same fictional notes. The R7 test browser received App Check 403. Inspect the Web App registration and confirm the score-based reCAPTCHA key allows `nandomaul.github.io`. [Firebase setup](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider)
-- [ ] Publish the current README and submission notes to the public repo.
+- [x] Publish the updated R7 walkthrough. README and SUBMISSION are public in commit `d7e68b6`.
+- [ ] Confirm the latest Pages run reports the final submission patch commit and that the new INTOS symbol appears after reopening the site.
 - [ ] Record and upload a public YouTube demo, up to three minutes, in English or with English subtitles. Use the evidence captured on the target devices.
 - [ ] Submit the [public repo](https://github.com/nandomaul/intos-hybrid), [hosted app](https://nandomaul.github.io/intos-hybrid/), and public video link on Devpost before the cutoff.

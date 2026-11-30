@@ -9,7 +9,7 @@ const entries = await readdir(assets, { recursive: true, withFileTypes: true });
 const files = entries
   .filter((entry) => entry.isFile())
   .map((entry) => relative(dist, join(entry.parentPath, entry.name)).split(sep).join('/'))
-  .filter((path) => cacheable.test(path) || path === 'assets/brand/hero-loop.mp4')
+  .filter((path) => cacheable.test(path))
   .sort();
 files.unshift('index.html');
 

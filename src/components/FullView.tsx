@@ -9,6 +9,7 @@ import type { AlgorithmTab } from './QuestLab';
 import type { ExperimentEntry } from './ExperimentDraftEditor';
 import { ToolBody } from './AdaptiveCanvas';
 import { MapContextChip } from './MapContextChip';
+import { BrandMark } from './BrandMark';
 import type { MapChatPin } from '../decision/mapChatContext';
 import './workspaceView.css';
 
@@ -232,7 +233,7 @@ export function FullView({
                   );
                 })}
                 {conversation.messages.length === 0 && !thinking && <div className="workspace-mini-empty"><Sparkles size={21} /><span>{isIndonesian ? 'Tanyakan sesuatu tentang halaman ini.' : 'Ask a question about this view.'}</span></div>}
-                {thinking && <div className="workspace-mini-thinking" role="status"><img src={`${import.meta.env.BASE_URL}assets/brand/logo-clean.png`} alt="" /><span>{t(language, 'thinking')}…</span><time aria-hidden="true">{formatElapsedTime(thinkingSeconds * 1000, language)}</time></div>}
+                {thinking && <div className="workspace-mini-thinking" role="status"><BrandMark /><span>{t(language, 'thinking')}…</span><time aria-hidden="true">{formatElapsedTime(thinkingSeconds * 1000, language)}</time></div>}
               </div>
             </div>
             <form className="workspace-mini-composer" onSubmit={(event) => { event.preventDefault(); submit(); }}>

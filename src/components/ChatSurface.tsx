@@ -7,7 +7,6 @@ import {
   Link,
   MapPin,
   MemoryStick,
-  Sparkles,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { formatElapsedTime } from '../chatTiming';
@@ -15,6 +14,7 @@ import { t } from '../i18n';
 import { appleSpring } from '../motion';
 import type { AppLanguage, Conversation, ToolId } from '../types';
 import { InlineDecision } from './InlineDecision';
+import { BrandMark } from './BrandMark';
 import { dateKey, useDecisionTasks } from '../decision/taskStore';
 import { JUDGE_SAMPLE_IDS, judgeSampleDescription } from '../decision/judgeSamples';
 import { isDemoSession } from '../decision/workspaceStorage';
@@ -178,12 +178,7 @@ export function ChatSurface({
           {canvas}
           {empty && !canvas && (
             <section className="empty-chat-state experiment-home">
-              <div className="greeting-media" onContextMenu={(event) => event.preventDefault()}>
-                <span className="greeting-media-fallback"><Sparkles size={20} /></span>
-                <video autoPlay muted loop playsInline preload="metadata" poster={`${import.meta.env.BASE_URL}assets/brand/logo-clean.png`} aria-hidden="true" onCanPlay={(event) => { const fallback = event.currentTarget.previousElementSibling as HTMLElement | null; if (fallback) fallback.style.opacity = '0'; }}>
-                  <source src={`${import.meta.env.BASE_URL}assets/brand/hero-loop.mp4`} type="video/mp4" />
-                </video>
-              </div>
+              <div className="greeting-media"><BrandMark /></div>
               <motion.h2 initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={appleSpring}>
                 {`${greeting}, ${userName}.`}
               </motion.h2>
@@ -300,12 +295,8 @@ export function ChatSurface({
           <AnimatePresence>
             {thinking && (
               <motion.div className="thinking-row" initial={{ opacity: 0, scale: 0.985 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.99 }} transition={appleSpring}>
-                <div className="thinking-orb thinking-brand-orb" onContextMenu={(event) => event.preventDefault()}>
-                  <span className="thinking-brand-fallback"><Sparkles size={15} /></span>
-                  <video autoPlay muted loop playsInline preload="metadata" poster={`${import.meta.env.BASE_URL}assets/brand/logo-clean.png`} aria-hidden="true" onCanPlay={(event) => { const fallback = event.currentTarget.previousElementSibling as HTMLElement | null; if (fallback) fallback.style.opacity = '0'; }}>
-                    <source src={`${import.meta.env.BASE_URL}assets/brand/hero-loop.mp4`} type="video/mp4" />
-                  </video>
-                </div><div><strong role="status">{thinkingLabel}</strong><span><Clock3 size={13} aria-hidden="true" /> {formatElapsedTime(thinkingSeconds * 1000, language)}</span></div>
+                <div className="thinking-orb thinking-brand-orb"><BrandMark /></div>
+                <div><strong role="status">{thinkingLabel}</strong><span><Clock3 size={13} aria-hidden="true" /> {formatElapsedTime(thinkingSeconds * 1000, language)}</span></div>
               </motion.div>
             )}
           </AnimatePresence>

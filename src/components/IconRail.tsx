@@ -5,11 +5,11 @@ import {
   PanelLeftOpen,
   Pin,
   Plus,
-  Sparkles,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 
 import type { AppLanguage } from '../types';
+import { BrandMark } from './BrandMark';
 
 type PanelType = 'library' | 'search' | 'pinned' | null;
 
@@ -59,18 +59,7 @@ export function IconRail({
           whileTap={{ scale: 0.88 }}
           whileHover={{ scale: 1.04 }}
         >
-          <span className="brand-mark-fallback"><Sparkles size={19} strokeWidth={1.9} /></span>
-          <img
-            src={`${import.meta.env.BASE_URL}assets/brand/logo-white.png`}
-            alt="Intelligence OS"
-            onLoad={(event) => {
-              const fallback = event.currentTarget.previousElementSibling as HTMLElement | null;
-              if (fallback) fallback.style.opacity = '0';
-            }}
-            onError={(event) => {
-              event.currentTarget.style.display = 'none';
-            }}
-          />
+          <BrandMark />
         </motion.button>
 
         <motion.button className="rail-button" aria-label={newChatLabel} data-tooltip={newChatLabel} onClick={onNewChat} whileTap={{ scale: 0.84 }} whileHover={{ scale: 1.07 }}>

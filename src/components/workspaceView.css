@@ -341,8 +341,6 @@
 .workspace-mini-thinking img {
   width: 20px;
   height: 20px;
-  border: 1px solid rgba(20, 20, 22, .08);
-  border-radius: 7px;
   object-fit: contain;
 }
 

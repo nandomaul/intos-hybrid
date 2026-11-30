@@ -159,6 +159,7 @@ function readModelReply(raw: string, source: 'device' | 'cloud', records: string
 const pricing = /harga|tarif|pricing|price|quot(?:e|ation)|how much/i;
 const followUp = /selanjut|sebaiknya|terus|lanjut|habis itu|gimana|gmn|tersebut|di atas|yang tadi|what next|next step|should i do|tell me more|that option/i;
 const greeting = /^(?:hal+o+w?|hai|hi|hey|hel+o|hola|bonjour|hallo|こんにちは|pagi|siang|sore|malam|good morning|good evening)(?:\s+(?:intos|lis|there|kak|boss|bro))?[\s!?.]*$/i;
+const quickCheck = /^(?:test(?:ing)?|tes|ping)[\s.!?]*$/i;
 const statusCheck = /^(?:test(?:ing)?|tes|cek(?: status)?(?: ai)?|status(?: ai)?|ping|check (?:ai )?status)[\s.!?]*$/i;
 const opportunity = /peluang|kesempatan|opportunit(?:y|ies)|prioritas|priorit(?:ize|y|ies)|fokus hari ini|focus today/i;
 const experiment = /eksperimen|experiment|\ba\s*\/\s*b\b|\buji\b|\btest (?:it|this|my|the)\b|bisa kita tes/i;
@@ -375,9 +376,12 @@ function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
 
 export async function answerDecision(input: DecisionInput): Promise<DecisionReply> {
   input.signal?.throwIfAborted();
-  if (greeting.test(input.text.trim())) {
-    const language = input.language ?? (idLanguage.test(input.text) ? 'id' : 'en');
-    return { text: replyLanguageCopy[language].greeting, source: 'local', panel: 'none', suggestions: [] };
+  const message = input.text.trim();
+  const isQuickCheck = quickCheck.test(message);
+  if (isQuickCheck || greeting.test(message)) {
+    const language = input.language ?? (idLanguage.test(message) ? 'id' : 'en');
+    const text = replyLanguageCopy[language][isQuickCheck ? 'messageReceived' : 'greeting'];
+    return { text, source: 'local', panel: 'none', suggestions: [] };
   }
   const history = input.history.slice(-6).map((turn) => ({ role: turn.role, text: clip(turn.text, 650) }));
   const records = [input.text, ...history.filter((turn) => turn.role === 'user').map((turn) => turn.text)];

@@ -87,7 +87,12 @@
 
   .algorithm-shell,
   .algorithm-shell .algorithm-view {
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
+  }
+
+  .algorithm-shell :is(.experiment-draft, .experiment-form, .experiment-fields) {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .algorithm-shell .algorithm-hero {
